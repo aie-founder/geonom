@@ -1,0 +1,467 @@
+openapi: 3.1.0
+info:
+  title: Project WorldNews / VeritasEngine API
+  version: 1.0.0-m7
+  description: |
+    Multi-tenant News & Public Media Network Operating System API (BRD v2.0 Stage 1 Complete — Milestones M1–M7).
+    Honors Founder Decisions D2.0-1 (Owned + SaaS multi-tenant core), D2.0-2 (Hybrid central + tenant newsroom authority),
+    D2.0-3 (Policy-bounded autonomous AI with mandatory human escalation & kill switches),
+    D2.0-4 (Day-1 multilingual + RTL foundation), and D2.0-5 (Business News Pilot safeguards).
+    Note: Brief Sec 5 action-specific paths (e.g., /submit, /approve, /publish, /correct, /retract, /research-brief, /summarize)
+    are intentionally consolidated behind strictly tenant-scoped unified REST endpoints below
+    (/tenants/{tenantId}/articles/{articleId}/transition, /corrections, /ingestion/*, /ai/runs) to enforce uniform RBAC & RLS isolation.
+servers:
+  - url: http://localhost:3000
+    description: Local Stage 1 Express + Vite server (Port 3000)
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Opaque 256-bit random session token obtained via POST /api/v1/auth/claim,
+        POST /api/v1/auth/login, or POST /api/v1/auth/invitations/accept.
+        Stored server-side strictly as SHA-256 hash; never persisted in localStorage.
+  parameters:
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      schema:
+        type: string
+    ArticleId:
+      name: articleId
+      in: path
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+paths:
+  # --- Core Platform & Discovery (M1) ---
+  /api/v1/health:
+    get:
+      summary: Runtime health and integration readiness flags (booleans only)
+      responses:
+        '200': { description: OK }
+  /api/v1/bootstrap:
+    get:
+      summary: Tenant-scoped public bootstrap payload (edition, categories, articles, roles, trust metadata, JSON-LD, public corrections)
+      parameters:
+        - { name: tenantId, in: query, schema: { type: string } }
+        - { name: slug, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Bootstrap payload }
+        '404': { description: Tenant not found }
+  /api/v1/tenants:
+    get:
+      summary: List publications in the network directory
+      responses:
+        '200': { description: Tenant directory }
+    post:
+      summary: Create new publication tenant (idempotent via Idempotency-Key)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      description: Requires network role PLATFORM_OWNER or NETWORK_OPS_ADMIN.
+      responses:
+        '201': { description: Tenant created in DRAFT status }
+        '200': { description: Idempotent replay }
+        '403': { description: Forbidden }
+        '409': { description: Duplicate slug or domain }
+  /api/v1/schema:
+    get:
+      summary: 78-entity BRD v2.0 Section 6.5 Prisma schema catalog & RLS summary
+      responses:
+        '200': { description: Schema catalog }
+  /api/v1/registry:
+    get:
+      summary: Read-only view of PROJECT_STATUS_REGISTRY.md
+      responses:
+        '200': { description: Registry markdown }
+  /api/v1/widgets/fx-rates:
+    get:
+      summary: Server-proxied FX reference converter (Global-News port, D2.0-5 delay notice)
+      parameters:
+        - { name: amount, in: query, schema: { type: number, default: 1000 } }
+        - { name: from, in: query, schema: { type: string, default: USD } }
+        - { name: to, in: query, schema: { type: string, default: EUR } }
+      responses:
+        '200': { description: FX conversion result }
+  /api/v1/widgets/weather:
+    get:
+      summary: Bureau weather bulletins (Global-News port)
+      parameters:
+        - { name: city, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Weather bulletins }
+
+  # --- Host Resolver, Auth, RBAC, Audit & Env Readiness (M2) ---
+  /api/v1/tenant/resolve:
+    get:
+      summary: Verified tenant host resolver (rejects unknown, unverified DNS, suspended, archived hosts)
+      parameters:
+        - { name: host, in: query, schema: { type: string } }
+        - { name: slug, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Host resolved }
+        '404': { description: Rejected host }
+  /api/v1/config/env-status:
+    get:
+      summary: Read-only boolean environment readiness report (never exposes secret values)
+      responses:
+        '200': { description: Env readiness report }
+  /api/v1/auth/profiles:
+    get:
+      summary: List public account profiles and claimed status (zero passwords)
+      responses:
+        '200': { description: Public profiles }
+  /api/v1/auth/claim:
+    post:
+      summary: First-run individual account password claim (scrypt + 16-byte random salt)
+      responses:
+        '201': { description: Claimed and session issued }
+        '409': { description: Already claimed }
+  /api/v1/auth/login:
+    post:
+      summary: Individual account login returning opaque Bearer session token
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+        '403': { description: Account unclaimed }
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke active Bearer session token
+      responses:
+        '200': { description: Revoked flag }
+  /api/v1/users/me:
+    get:
+      summary: Retrieve authenticated user context and role memberships
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Auth context }
+        '401': { description: Unauthorized }
+  /api/v1/auth/invitations:
+    post:
+      summary: Issue tenant-scoped single-use invitation (requires member:manage)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Invitation created }
+        '403': { description: Forbidden }
+  /api/v1/auth/invitations/accept:
+    post:
+      summary: Accept single-use invitation and create individual user account
+      responses:
+        '201': { description: Accepted and session issued }
+        '400': { description: Invalid or replayed token }
+  /api/v1/tenants/{tenantId}/members:
+    get:
+      summary: List tenant members (requires member:manage)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Tenant member list }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/audit-events:
+    get:
+      summary: List SHA-256 hash-chained AuditEvents for tenant (requires audit:read)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Tenant audit events }
+        '403': { description: Forbidden }
+  /api/v1/audit-events/verify:
+    get:
+      summary: Verify cryptographic integrity of the entire SHA-256 audit hash chain
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Chain integrity report }
+        '403': { description: Forbidden }
+
+  # --- Control Center, 10-Step Wizard, Kill Switches & Compliance (M3) ---
+  /api/v1/control-center/overview:
+    get:
+      summary: Network directory, plans, 10 wizard steps, usage snapshots, kill switches, provisioning jobs, compliance tasks
+      responses:
+        '200': { description: Control Center overview }
+  /api/v1/tenants/{tenantId}:
+    get:
+      summary: Retrieve single publication tenant detail, usage snapshot, and public article/correction counts
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Tenant detail }
+        '404': { description: Tenant not found }
+    patch:
+      summary: Update tenant metadata and wizard progress (requires tenant:update)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Tenant updated }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/domains/verify:
+    post:
+      summary: Verify DNS TXT token (requires domain:verify or tenant:update)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Domain verified }
+        '422': { description: Token mismatch }
+  /api/v1/tenants/{tenantId}/provision:
+    post:
+      summary: Idempotent provisioning job driving DRAFT -> PENDING_VERIFICATION -> PROVISIONING -> STAGING -> ACTIVE
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '201': { description: Provisioned }
+        '200': { description: Idempotent replay }
+        '409': { description: Domain unverified }
+  /api/v1/tenants/{tenantId}/suspend:
+    post:
+      summary: Suspend or reactivate tenant (requires tenant:suspend)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Updated }
+        '409': { description: Invalid transition }
+  /api/v1/ai/kill-switch:
+    post:
+      summary: Engage or release GLOBAL, TENANT, or AGENT kill switch
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Kill switch updated }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/compliance/{taskId}/complete:
+    post:
+      summary: Operator-mark compliance task complete with evidence note (not legal approval)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Marked OPERATOR_MARKED_COMPLETE }
+
+  # --- Public Trust Pages, Newsletter & Technical SEO (M4) ---
+  /api/v1/tenants/{tenantId}/trust-pages:
+    get:
+      summary: Retrieve all 6 BRD Sec 9.3 trust pages in tenant locale (LTR/RTL)
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: Trust pages }
+  /api/v1/newsletters/subscribe:
+    post:
+      summary: Category-scoped newsletter opt-in requiring explicit consentGranted=true
+      responses:
+        '201': { description: Subscribed }
+        '400': { description: Missing consent or invalid input }
+  /api/v1/newsletters/unsubscribe:
+    post:
+      summary: Unsubscribe email from tenant newsletter
+      responses:
+        '200': { description: Unsubscribed status }
+  /api/v1/newsletters/digest-preview:
+    get:
+      summary: XSS-escaped HTML digest preview rendered inside sandboxed iframe
+      parameters: [{ name: tenantId, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: Digest HTML preview }
+  /sitemap.xml:
+    get:
+      summary: Per-tenant XML sitemap excluding draft/review stories
+      parameters: [{ name: slug, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: XML sitemap }
+  /robots.txt:
+    get:
+      summary: Per-tenant robots.txt pointing to tenant sitemap
+      parameters: [{ name: slug, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: Plain text robots.txt }
+
+  # --- Editorial CMS, Revisions, Media Rights, Claims & Corrections (M5) ---
+  /api/v1/tenants/{tenantId}/corrections:
+    get:
+      summary: Public corrections, clarifications, updates, and retractions ledger
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - { name: articleId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Public notices }
+  /api/v1/tenants/{tenantId}/cms/workspace:
+    get:
+      summary: Authenticated newsroom workspace snapshot (articles, media, corrections)
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '200': { description: CMS workspace }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/articles:
+    get:
+      summary: Search and filter tenant articles
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Article list }
+    post:
+      summary: Create new story IDEA or DRAFT with Revision v1
+      security: [{ BearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/TenantId' }]
+      responses:
+        '201': { description: Article created }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/articles/{articleId}:
+    get:
+      summary: Article detail (unpublished drafts hidden unless caller holds editorial permission in tenant)
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - { $ref: '#/components/parameters/ArticleId' }
+      responses:
+        '200': { description: Article detail }
+        '404': { description: Not found or unpublished }
+    patch:
+      summary: Save new immutable revision (reporters restricted to own drafts)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/TenantId' }
+        - { $ref: '#/components/parameters/ArticleId' }
+      responses:
+        '200': { description: Revision saved }
+        '403': { description: Forbidden }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/revisions:
+    get:
+      summary: List immutable revision history
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Revision list }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/revisions/{version}/restore:
+    post:
+      summary: Non-destructively restore an earlier revision as a new head revision
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Restored as new head }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/transition:
+    post:
+      summary: Role-gated editorial transition enforcing MediaRights, conflict disclosure & high-risk verification gates
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Transitioned }
+        '403': { description: Forbidden for actor role }
+        '409': { description: Invalid transition or PUBLISH_GATE_BLOCKED }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/claims:
+    get:
+      summary: List claim VerificationRecords
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Claims list }
+    post:
+      summary: Attach claim with source URL evidence
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Claim added }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/claims/{claimId}:
+    patch:
+      summary: Update claim verification status (fact-checker / editor role required)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Claim updated }
+  /api/v1/tenants/{tenantId}/articles/{articleId}/corrections:
+    post:
+      summary: Issue public UPDATE, CLARIFICATION, CORRECTION, or RETRACTION notice
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Public notice issued }
+        '403': { description: Forbidden }
+        '409': { description: Invalid status transition }
+  /api/v1/media/upload-session:
+    post:
+      summary: Create tenant-scoped media upload session (JPEG/PNG/WebP/AVIF, max 10 MB)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Upload session issued }
+        '400': { description: Unsupported MIME type or oversize }
+  /api/v1/tenants/{tenantId}/media:
+    get:
+      summary: List tenant media library with MediaRights status
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Media assets }
+    post:
+      summary: Register media asset metadata & MediaRights record
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Media registered }
+  /api/v1/tenants/{tenantId}/media/{mediaId}/rights:
+    patch:
+      summary: Update media licensing, credit line, alt text, and publication approval
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Rights updated }
+
+  # --- Governed Source Ingestion & Policy-Bounded Gemini AI (M6) ---
+  /api/v1/tenants/{tenantId}/ingestion/overview:
+    get:
+      summary: List allowlisted sources, ingested items (including quarantined), and story clusters
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Ingestion overview }
+  /api/v1/tenants/{tenantId}/ingestion/sources:
+    post:
+      summary: Register allowlisted source with SSRF guard
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Source registered }
+        '422': { description: SSRF_BLOCKED }
+  /api/v1/tenants/{tenantId}/ingestion/ingest:
+    post:
+      summary: Batch ingest with allowlist enforcement, full-text truncation, dedup, prompt-injection quarantine, and Jaccard clustering
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Batch report }
+  /api/v1/tenants/{tenantId}/ai/overview:
+    get:
+      summary: AI agents, policies, kill switches, runs, escalations, and live Gemini availability flag
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: AI overview }
+  /api/v1/tenants/{tenantId}/ai/runs:
+    post:
+      summary: Execute policy-bounded @google/genai (gemini-helium) Interactions API task respecting kill switches & prompt-injection guard
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Completed or escalated AI run }
+        '409': { description: Blocked by kill switch or policy }
+        '502': { description: Upstream Gemini API error when GEMINI_API_KEY is configured }
+  /api/v1/tenants/{tenantId}/ai/escalations/{escalationId}/resolve:
+    post:
+      summary: Approve or reject escalated high-risk / market-moving / injection-flagged AI run (requires article:approve or article:publish)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Escalation resolved }
+  /api/v1/ai/evaluate-policy:
+    post:
+      summary: Dry-run AI publish policy & prompt-injection check (zero LLM call, audit-logged)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Policy evaluation decision and injection flags }
+        '403': { description: Forbidden }
+        '404': { description: Tenant not found }

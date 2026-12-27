@@ -39,3 +39,10 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Local Handoff Archives & Scratch Notes (keep out of Git)
+*.zip
+*.ai-studio
+env_variables.txt
+handsoff_prompt_agi_s2.txt
+data/local-state.json

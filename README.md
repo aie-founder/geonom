@@ -2,40 +2,51 @@
 
 **Repository:** `https://github.com/aie-founder/geonom`  
 **Product:** Cloud-Based, AI-Assisted, Multi-Tenant News & Public Media Network Operating System  
-**Specification Baseline:** `WorldNews_Master_BRD_Implementation_Blueprint_v2.txt` (Version 2.0 — Approved Founder Decisions Incorporated)
+**Specification Baseline:** `WorldNews_Master_BRD_Implementation_Blueprint_v2.txt` (Version 2.0 — Founder Decisions `D2.0-1` through `D2.0-5`)  
+**Current Stage:** Stage 1 Complete (`M0`–`M7`) · Stage 2 Safe Staging & Local Verification (`M8.1`–`M8.2`) · Target GCP Project: `worldnews-source`  
+**AI Studio Origin:** `https://ai.studio/apps/015b38c4-a566-420e-8ea3-4bc630c8e08f`
 
 ---
 
-## 1. Two-Stage Engineering & Deployment Workflow
+## Run Locally
 
-1. **Stage 1 — Initial Application Coding (Google AI Studio):**
-   - Pull/import `https://github.com/aie-founder/geonom` into **Google AI Studio**.
-   - Execute the prompt in `ai-studio-adaptation-prompt.md` against `WorldNews_Master_BRD_Implementation_Blueprint_v2.txt`, `brd-v2-execution-brief.md`, `CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md`, and `PROJECT_STATUS_REGISTRY.md`.
-   - Build and test the full modular-monolith multi-tenant application, UI workspaces, Prisma/PostgreSQL schema & migrations, RBAC, CMS workflow, Business News Pilot (`D2.0-5`), multilingual/RTL foundation (`D2.0-4`), and policy-bounded AI orchestrator (`D2.0-3`) with safe mock/env-driven adapters.
-2. **Stage 2 — Live Cloud Infrastructure & Production Deployment (Google Antigravity):**
-   - Sync the completed AI Studio branch/commits back into the `D:\12.worldnews\geonom` Google Antigravity workspace.
-   - Provision and verify live GCP (Cloud Run, Cloud SQL PostgreSQL, Cloud Storage, Secret Manager, Identity Platform/Firebase Auth, Vertex AI Gemini, Cloud Tasks/Pub/Sub), Cloudflare (DNS/CDN/WAF/TLS), Terraform IaC, CI/CD, security/isolation test gates, and launch the Business News Pilot tenant.
+**Prerequisites:** Node.js `>= 22` (verified on `v22.17.1`), `npm >= 10`.
+
+1. Install dependencies (clean peer resolution, no flags needed):
+   ```powershell
+   npm install
+   ```
+2. Optional: copy `.env.example` to `.env.local` if attaching live credentials (local safe staging runs cleanly **without** `.env.local` using clearly labeled fallbacks).
+3. Start the server (use `PORT=3005` if port `3000` is occupied by another local app):
+   ```powershell
+   $env:PORT="3005"; npm run dev
+   ```
+4. Verify quality gates:
+   ```powershell
+   npm run lint   # tsc --noEmit
+   npm run build  # vite build
+   npm test       # 34/34 Stage-1 & security/isolation tests
+   ```
 
 ---
 
-## 2. Repository Directory & Document Map
+## How to Test Creating & Using a Media Portal / Channel
 
-| Path | Role & Purpose |
+1. Open the **Access** tab → claim or sign in as `owner@worldnews.local` (individual first-run password; zero shared admin passwords).
+2. Open **Governance → Control Center & Wizard**.
+3. Fill in the **Create New Publication** form (name, slug, domain, LTR/RTL direction, mission) and submit.
+4. Click **Verify DNS TXT** (using the displayed token), then **Provision → STAGING** or **ACTIVE**.
+5. Click **Open Portal** on the new row in the **Publication Directory** (or choose it from the top-right **Portal Switcher**) to view the live publication in **Edition**.
+
+---
+
+## Key Project Documents
+
+| Document | Purpose |
 | :--- | :--- |
-| `WorldNews_Master_BRD_Implementation_Blueprint_v2.txt` | **Master Normative Spec (v2.0):** Full product, architecture, governance, legal, editorial, AI safety, and MVP specification. |
-| `PROJECT_STATUS_REGISTRY.md` | **Live Single Source of Truth & Task Registry:** Mandatory pre-task & post-task sync log, milestone tracker, test ledger, bottleneck register, and next-action play. |
-| `CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md` | **Forensic Codebase Audit & Reuse Plan:** Complete technical & QC inspection of `worldnew_story/` and `Global-News/` mapped to BRD v2.0 modules. |
-| `brd-v2-execution-brief.md` | **AI Studio Execution Blueprint:** Structured architecture, codebase utilization rules, state machines, schema entities, API `/api/v1` contracts, and acceptance gates. |
-| `ai-studio-adaptation-prompt.md` | **Ready-to-Paste Google AI Studio Prompt:** Brief, high-precision execution prompt referencing `https://github.com/aie-founder/geonom` with strict zero-shortcut, zero-hallucination, and mandatory doc-sync enforcement. |
-| `worldnew_story/` | **Primary Next.js + TypeScript + Tailwind Seed Codebase:** Existing App Router news portal adapted as the primary web foundation (see audit report). |
-| `Global-News/` | **Feature & Domain Harvest Reference Codebase:** Legacy Vue 2 + .NET Core 2.2 news portal retained as reference to port Newsletter subscriptions/email templates, FX Currency Converter (Business News Pilot), Weather/City lookup bulletins, and `Amiri` (RTL) / `Poppins` font assets into TypeScript. |
-| `.env.example` | Root environment variable template (placeholders only; zero secrets in Git). |
-
----
-
-## 3. Mandatory Agent Protocol (Zero Drift / Zero Hallucination)
-
-Every coding agent (Google AI Studio, Google Antigravity, or human contributor) **MUST**:
-1. Read `PROJECT_STATUS_REGISTRY.md` **before** touching any code and mark the active milestone/task `IN_PROGRESS`.
-2. Never duplicate existing working components, never invent fake credentials/facts/sources, and never dilute BRD v2.0 requirements (`D2.0-1` through `D2.0-5`).
-3. Update `PROJECT_STATUS_REGISTRY.md` **immediately after** verifying each task with exact files changed, tests run, remaining items, bottlenecks, and the next action step.
+| [PROJECT_STATUS_REGISTRY.md](PROJECT_STATUS_REGISTRY.md) | Live single source of truth, milestone ledger & Sync Entries (`#001`–`#011+`) |
+| [docs/ANTIGRAVITY_STAGE2_HANDOFF.md](docs/ANTIGRAVITY_STAGE2_HANDOFF.md) | Stage-1 QC Scorecard & Stage-2 (`M8.1`–`M8.8`) deployment plan |
+| [docs/ARCHITECTURE_HANDOFF.md](docs/ARCHITECTURE_HANDOFF.md) | 4 Mermaid diagrams, Stage 1 → 2 replacement map & env var inventory |
+| [docs/openapi-v1.yaml](docs/openapi-v1.yaml) | OpenAPI 3.1 contract for all `/api/v1/*` endpoints |
+| [prisma/schema.prisma](prisma/schema.prisma) | 78-model PostgreSQL schema + [0001_init RLS migration](prisma/migrations/0001_init/migration.sql) |
+| [CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md](CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md) | Audit of `worldnew_story/` & `Global-News/` reuse plan |

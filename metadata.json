@@ -1,0 +1,6 @@
+{
+  "name": "WorldNews / VeritasEngine",
+  "description": "Multi-tenant news and public media network operating system with hybrid newsroom governance, multilingual RTL foundations, policy-bounded AI controls, and the Business News Pilot tenant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

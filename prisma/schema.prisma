@@ -1,0 +1,1440 @@
+// WorldNews / VeritasEngine — Master PostgreSQL / Prisma Schema (BRD v2.0 Section 6.5)
+// Honors Binding Founder Decisions D2.0-1 through D2.0-5.
+// Stage 2 (Google Antigravity) applies this schema to Cloud SQL PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS — Mandatory State Machines & Governance Taxonomies
+// ============================================================================
+
+enum TenantKind {
+  OWNED_MEDIA
+  SAAS_CUSTOMER
+}
+
+enum TenantLifecycleStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  PROVISIONING
+  STAGING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum DomainStatus {
+  PENDING_DNS
+  VERIFYING
+  VERIFIED
+  FAILED
+  REVOKED
+}
+
+enum RoleScope {
+  NETWORK
+  TENANT
+}
+
+enum EditorialStatus {
+  IDEA
+  ASSIGNED
+  RESEARCHING
+  DRAFT
+  SUBMITTED
+  FACT_CHECK
+  EDITOR_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHED
+  UPDATED
+  CORRECTED
+  RETRACTED
+  ARCHIVED
+}
+
+enum ContentTypeLabel {
+  ORIGINAL
+  ANALYSIS
+  OPINION
+  PRESS_RELEASE
+  SPONSORED
+  DATA_BULLETIN
+}
+
+enum RiskClassification {
+  LOW
+  MEDIUM
+  HIGH
+  MARKET_MOVING
+}
+
+enum VerificationStatus {
+  UNASSESSED
+  NEEDS_EVIDENCE
+  PARTIALLY_VERIFIED
+  VERIFIED
+  DISPUTED
+  UNVERIFIABLE
+  FALSE
+  MISLEADING
+  OUTDATED
+}
+
+enum TranslationStatus {
+  DRAFT
+  AI_TRANSLATED
+  HUMAN_REVIEW
+  APPROVED
+  PUBLISHED
+  OUTDATED
+}
+
+enum TextDirection {
+  LTR
+  RTL
+}
+
+enum KillSwitchScope {
+  GLOBAL
+  TENANT
+  AGENT
+}
+
+enum AiExecutionOutcome {
+  EXECUTED
+  AUTO_PUBLISHED
+  ESCALATED_TO_HUMAN
+  BLOCKED_BY_POLICY
+  BLOCKED_BY_KILL_SWITCH
+  FAILED
+}
+
+enum MediaRightsStatus {
+  CLEARED
+  RESTRICTED
+  EXPIRED
+  PENDING_REVIEW
+}
+
+enum ComplianceStatus {
+  PENDING
+  IN_REVIEW
+  OPERATOR_MARKED_COMPLETE
+  NOT_APPLICABLE
+}
+
+enum DataClassification {
+  PUBLIC
+  INTERNAL
+  CONFIDENTIAL
+  RESTRICTED_PII
+}
+
+// ============================================================================
+// 1. CORE & MULTI-TENANT FOUNDATION (D2.0-1, Sec 6.4, 6.5)
+// ============================================================================
+
+model Network {
+  id            String   @id @default(cuid())
+  brandName     String   @map("brand_name")
+  primaryDomain String   @unique @map("primary_domain")
+  legalEntity   String   @map("legal_entity")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  tenants          Tenant[]
+  roles            Role[]
+  killSwitchStates KillSwitchState[]
+  retentionPolicies RetentionPolicy[]
+
+  @@map("networks")
+}
+
+model TenantPlan {
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  name                String
+  maxUsers            Int      @map("max_users")
+  maxArticlesPerMonth Int      @map("max_articles_per_month")
+  maxAiTokensPerMonth Int      @map("max_ai_tokens_per_month")
+  maxStorageGb        Int      @map("max_storage_gb")
+  customDomainsAllowed Boolean @default(true) @map("custom_domains_allowed")
+  monthlyPriceCents   Int      @default(0) @map("monthly_price_cents")
+  currency            String   @default("USD")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  tenants Tenant[]
+
+  @@map("tenant_plans")
+}
+
+model Tenant {
+  id                  String                @id @default(cuid())
+  networkId           String                @map("network_id")
+  planId              String                @map("plan_id")
+  slug                String                @unique
+  name                String
+  kind                TenantKind            @default(OWNED_MEDIA)
+  status              TenantLifecycleStatus @default(DRAFT)
+  primaryCategory     String                @map("primary_category")
+  editorialMission    String                @map("editorial_mission")
+  defaultLanguage     String                @default("en") @map("default_language")
+  defaultLocale       String                @default("en-US") @map("default_locale")
+  defaultScript       String                @default("Latn") @map("default_script")
+  defaultDirection    TextDirection         @default(LTR) @map("default_direction")
+  defaultCountry      String                @default("GLOBAL") @map("default_country")
+  defaultTimezone     String                @default("UTC") @map("default_timezone")
+  defaultCurrency     String                @default("USD") @map("default_currency")
+  ownerUserId         String?               @map("owner_user_id")
+  accountableEditorId String?               @map("accountable_editor_id")
+  wizardStepCompleted Int                   @default(0) @map("wizard_step_completed")
+  isReferencePilot    Boolean               @default(false) @map("is_reference_pilot")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+  archivedAt          DateTime?             @map("archived_at")
+
+  network        Network          @relation(fields: [networkId], references: [id], onDelete: Restrict)
+  plan           TenantPlan       @relation(fields: [planId], references: [id], onDelete: Restrict)
+  domains        TenantDomain[]
+  brand          TenantBrand?
+  theme          TenantTheme?
+  settings       TenantSettings?
+  features       TenantFeature[]
+  memberships    UserTenantMembership[]
+  invitations    Invitation[]
+  auditEvents    AuditEvent[]
+  articles       Article[]
+  categories     Category[]
+  tags           Tag[]
+  topics         Topic[]
+  authorProfiles AuthorProfile[]
+  sources        Source[]
+  storyClusters  StoryCluster[]
+  aiAgents       AiAgent[]
+  aiPolicies     AiPolicy[]
+  killSwitches   KillSwitchState[]
+  mediaAssets    MediaAsset[]
+  newsletters    Newsletter[]
+  subscriptions  NewsletterSubscription[]
+  provisioningJobs ProvisioningJob[]
+  usageRecords   UsageRecord[]
+  costRecords    CostRecord[]
+  incidents      Incident[]
+  complianceTasks ComplianceTask[]
+
+  @@index([networkId, status])
+  @@map("tenants")
+}
+
+model TenantDomain {
+  id                String       @id @default(cuid())
+  tenantId          String       @map("tenant_id")
+  hostname          String       @unique
+  isPrimary         Boolean      @default(false) @map("is_primary")
+  status            DomainStatus @default(PENDING_DNS)
+  verificationToken String       @map("verification_token")
+  verifiedAt        DateTime?    @map("verified_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+model TenantBrand {
+  id                String  @id @default(cuid())
+  tenantId          String  @unique @map("tenant_id")
+  wordmark          String
+  tagline           String?
+  logoUrl           String? @map("logo_url")
+  faviconUrl        String? @map("favicon_url")
+  publisherName     String  @map("publisher_name")
+  contactEmail      String  @map("contact_email")
+  editorialPolicyUrl String? @map("editorial_policy_url")
+  correctionsUrl    String? @map("corrections_url")
+  conflictPolicy    String? @map("conflict_policy")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_brands")
+}
+
+model TenantTheme {
+  id              String @id @default(cuid())
+  tenantId        String @unique @map("tenant_id")
+  primaryColor    String @default("#1E3A5F") @map("primary_color")
+  accentColor     String @default("#9A3412") @map("accent_color")
+  surfaceMode     String @default("archival-light") @map("surface_mode")
+  displayFont     String @default("Cormorant Garamond") @map("display_font")
+  bodyFont        String @default("Poppins") @map("body_font")
+  rtlFont         String @default("Amiri") @map("rtl_font")
+  homepageLayout  String @default("broadsheet-3-tier") @map("homepage_layout")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_themes")
+}
+
+model TenantSettings {
+  id                       String  @id @default(cuid())
+  tenantId                 String  @unique @map("tenant_id")
+  allowAiAutoPublishLowRisk Boolean @default(false) @map("allow_ai_auto_publish_low_risk")
+  requireTwoStepHighRisk   Boolean @default(true) @map("require_two_step_high_risk")
+  requireConflictDisclosure Boolean @default(true) @map("require_conflict_disclosure")
+  marketDataDelayNotice    String? @map("market_data_delay_notice")
+  enabledLanguages         String[] @default(["en"]) @map("enabled_languages")
+  commentsEnabled          Boolean @default(false) @map("comments_enabled")
+  newsletterEnabled        Boolean @default(true) @map("newsletter_enabled")
+  fxWidgetEnabled          Boolean @default(false) @map("fx_widget_enabled")
+  weatherWidgetEnabled     Boolean @default(true) @map("weather_widget_enabled")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_settings")
+}
+
+model TenantFeature {
+  id        String  @id @default(cuid())
+  tenantId  String  @map("tenant_id")
+  key       String
+  enabled   Boolean @default(false)
+  config    Json?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+  @@map("tenant_features")
+}
+
+// ============================================================================
+// 2. IAM, INDIVIDUAL ACCOUNTS & SERVER-SIDE RBAC (D2.0-2, Sec 3)
+// ============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  displayName  String    @map("display_name")
+  isActive     Boolean   @default(true) @map("is_active")
+  mfaEnforced  Boolean   @default(false) @map("mfa_enforced")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  identities       UserIdentity[]
+  memberships      UserTenantMembership[]
+  roleAssignments  RoleAssignment[]
+  sessions         SessionTokenRef[]
+  authorProfiles   AuthorProfile[]
+  auditEvents      AuditEvent[]
+
+  @@map("users")
+}
+
+model UserIdentity {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  provider   String
+  externalId String   @map("external_id")
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@map("user_identities")
+}
+
+model Role {
+  id          String    @id @default(cuid())
+  networkId   String    @map("network_id")
+  code        String    @unique
+  name        String
+  scope       RoleScope
+  description String
+
+  network         Network          @relation(fields: [networkId], references: [id], onDelete: Restrict)
+  permissions     Permission[]
+  roleAssignments RoleAssignment[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id     String @id @default(cuid())
+  roleId String @map("role_id")
+  action String
+  resource String
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, action, resource])
+  @@map("permissions")
+}
+
+model UserTenantMembership {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  userId    String   @map("user_id")
+  status    String   @default("ACTIVE")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+  @@map("user_tenant_memberships")
+}
+
+model RoleAssignment {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  tenantId  String?  @map("tenant_id")
+  grantedBy String?  @map("granted_by")
+  grantedAt DateTime @default(now()) @map("granted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId])
+  @@map("role_assignments")
+}
+
+model SessionTokenRef {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session_token_refs")
+}
+
+model Invitation {
+  id        String    @id @default(cuid())
+  tenantId  String    @map("tenant_id")
+  email     String
+  roleCode  String    @map("role_code")
+  tokenHash String    @unique @map("token_hash")
+  invitedBy String    @map("invited_by")
+  expiresAt DateTime  @map("expires_at")
+  acceptedAt DateTime? @map("accepted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, email])
+  @@map("invitations")
+}
+
+model AuditEvent {
+  id             String             @id @default(cuid())
+  tenantId       String?            @map("tenant_id")
+  actorUserId    String?            @map("actor_user_id")
+  actorAgentId   String?            @map("actor_agent_id")
+  action         String
+  resourceType   String             @map("resource_type")
+  resourceId     String             @map("resource_id")
+  classification DataClassification @default(INTERNAL)
+  payload        Json?
+  ipHash         String?            @map("ip_hash")
+  prevHash       String?            @map("prev_hash")
+  eventHash      String             @map("event_hash")
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([resourceType, resourceId])
+  @@map("audit_events")
+}
+
+// ============================================================================
+// 3. EDITORIAL, SOURCING, VERIFICATION & CORRECTIONS
+// ============================================================================
+
+model Category {
+  id          String  @id @default(cuid())
+  tenantId    String  @map("tenant_id")
+  slug        String
+  name        String
+  description String?
+  isVisible   Boolean @default(true) @map("is_visible")
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  articles Article[]
+
+  @@unique([tenantId, slug])
+  @@map("categories")
+}
+
+model Tag {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  slug     String
+  name     String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@map("tags")
+}
+
+model Topic {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  slug     String
+  name     String
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@map("topics")
+}
+
+model AuthorProfile {
+  id                  String  @id @default(cuid())
+  tenantId            String  @map("tenant_id")
+  userId              String? @map("user_id")
+  displayName         String  @map("display_name")
+  roleTitle           String  @map("role_title")
+  bio                 String?
+  beat                String?
+  conflictDisclosures String? @map("conflict_disclosures")
+  isAiAgent           Boolean @default(false) @map("is_ai_agent")
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  articles ArticleAuthor[]
+
+  @@index([tenantId])
+  @@map("author_profiles")
+}
+
+model Article {
+  id                 String             @id @default(cuid())
+  tenantId           String             @map("tenant_id")
+  storyGroupId       String             @map("story_group_id")
+  categoryId         String             @map("category_id")
+  slug               String
+  title              String
+  deck               String
+  language           String             @default("en")
+  locale             String             @default("en-US")
+  script             String             @default("Latn")
+  direction          TextDirection      @default(LTR)
+  status             EditorialStatus    @default(DRAFT)
+  contentType        ContentTypeLabel   @default(ORIGINAL) @map("content_type")
+  riskLevel          RiskClassification @default(LOW) @map("risk_level")
+  verificationStatus VerificationStatus @default(UNASSESSED) @map("verification_status")
+  conflictDisclosure String?            @map("conflict_disclosure")
+  dataDelayNotice    String?            @map("data_delay_notice")
+  heroImageUrl       String?            @map("hero_image_url")
+  heroImageAlt       String?            @map("hero_image_alt")
+  aiAssisted         Boolean            @default(false) @map("ai_assisted")
+  aiDisclosureNote   String?            @map("ai_disclosure_note")
+  scheduledFor       DateTime?          @map("scheduled_for")
+  publishedAt        DateTime?          @map("published_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category     Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  revisions    ArticleRevision[]
+  translations ArticleTranslation[]
+  blocks       ArticleBlock[]
+  authors      ArticleAuthor[]
+  assignments  Assignment[]
+  comments     EditorialComment[]
+  approvals    Approval[]
+  mentions     EntityMention[]
+  corrections  Correction[]
+  retractions  Retraction[]
+  embargoes    Embargo[]
+  claims       Claim[]
+  syndications SyndicationGrant[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, status, publishedAt])
+  @@index([storyGroupId])
+  @@map("articles")
+}
+
+model ArticleRevision {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  articleId      String   @map("article_id")
+  revisionNumber Int      @map("revision_number")
+  title          String
+  deck           String
+  bodySnapshot   Json     @map("body_snapshot")
+  editorUserId   String?  @map("editor_user_id")
+  changeNote     String?  @map("change_note")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, revisionNumber])
+  @@index([tenantId])
+  @@map("article_revisions")
+}
+
+model ArticleTranslation {
+  id                 String            @id @default(cuid())
+  tenantId           String            @map("tenant_id")
+  articleId          String            @map("article_id")
+  language           String
+  locale             String
+  script             String
+  direction          TextDirection
+  translatedTitle    String            @map("translated_title")
+  translatedDeck     String            @map("translated_deck")
+  translatedBody     String            @map("translated_body")
+  status             TranslationStatus @default(DRAFT)
+  sourceRevisionId   String?           @map("source_revision_id")
+  reviewedByUserId   String?           @map("reviewed_by_user_id")
+  provenanceNote     String?           @map("provenance_note")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@unique([articleId, locale])
+  @@index([tenantId])
+  @@map("article_translations")
+}
+
+model ArticleBlock {
+  id        String @id @default(cuid())
+  tenantId  String @map("tenant_id")
+  articleId String @map("article_id")
+  position  Int
+  blockType String @map("block_type")
+  content   Json
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, articleId, position])
+  @@map("article_blocks")
+}
+
+model ArticleAuthor {
+  id              String @id @default(cuid())
+  tenantId        String @map("tenant_id")
+  articleId       String @map("article_id")
+  authorProfileId String @map("author_profile_id")
+  role            String @default("PRIMARY")
+
+  article       Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  authorProfile AuthorProfile @relation(fields: [authorProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([articleId, authorProfileId])
+  @@index([tenantId])
+  @@map("article_authors")
+}
+
+model Assignment {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  articleId      String    @map("article_id")
+  assigneeUserId String    @map("assignee_user_id")
+  assignedById   String    @map("assigned_by_id")
+  dueAt          DateTime? @map("due_at")
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, assigneeUserId])
+  @@map("assignments")
+}
+
+model EditorialComment {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  articleId String   @map("article_id")
+  authorId  String   @map("author_id")
+  body      String
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, articleId])
+  @@map("editorial_comments")
+}
+
+model Approval {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  articleId    String   @map("article_id")
+  approverId   String   @map("approver_id")
+  stage        String
+  decision     String
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, articleId])
+  @@map("approvals")
+}
+
+model EntityMention {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  articleId  String @map("article_id")
+  entityType String @map("entity_type")
+  entityName String @map("entity_name")
+  identifier String?
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, entityName])
+  @@map("entity_mentions")
+}
+
+model Correction {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  articleId      String   @map("article_id")
+  summary        String
+  previousText   String?  @map("previous_text")
+  correctedText  String?  @map("corrected_text")
+  approvedById   String   @map("approved_by_id")
+  publishedAt    DateTime @default(now()) @map("published_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, articleId])
+  @@map("corrections")
+}
+
+model Retraction {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  articleId    String   @map("article_id")
+  reason       String
+  approvedById String   @map("approved_by_id")
+  retractedAt  DateTime @default(now()) @map("retracted_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, articleId])
+  @@map("retractions")
+}
+
+model Embargo {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  articleId   String   @map("article_id")
+  liftAt      DateTime @map("lift_at")
+  reason      String
+  createdById String   @map("created_by_id")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, liftAt])
+  @@map("embargoes")
+}
+
+model Source {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  name           String
+  sourceType     String   @map("source_type")
+  baseUrl        String   @map("base_url")
+  licenseSummary String   @map("license_summary")
+  attributionReq String   @map("attribution_req")
+  allowlisted    Boolean  @default(false)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  policies SourcePolicy[]
+  items    SourceItem[]
+
+  @@index([tenantId, allowlisted])
+  @@map("sources")
+}
+
+model SourcePolicy {
+  id                  String  @id @default(cuid())
+  tenantId            String  @map("tenant_id")
+  sourceId            String  @map("source_id")
+  allowAutoIngest     Boolean @default(true) @map("allow_auto_ingest")
+  allowFullTextStore  Boolean @default(false) @map("allow_full_text_store")
+  allowAiAutoPublish  Boolean @default(false) @map("allow_ai_auto_publish")
+  delaySeconds        Int     @default(0) @map("delay_seconds")
+  maxItemsPerHour     Int     @default(30) @map("max_items_per_hour")
+  licenseExpiresAt    DateTime? @map("license_expires_at")
+
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, sourceId])
+  @@map("source_policies")
+}
+
+model StoryCluster {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  label      String
+  topic      String
+  riskLevel  RiskClassification @default(LOW) @map("risk_level")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  SourceItem[]
+
+  @@index([tenantId])
+  @@map("story_clusters")
+}
+
+model SourceItem {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  sourceId        String   @map("source_id")
+  clusterId       String?  @map("cluster_id")
+  externalUrl     String   @map("external_url")
+  contentHash     String   @map("content_hash")
+  headline        String
+  snippet         String
+  language        String   @default("en")
+  publishedAt     DateTime @map("published_at")
+  fetchedAt       DateTime @default(now()) @map("fetched_at")
+
+  source  Source        @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  cluster StoryCluster? @relation(fields: [clusterId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, contentHash])
+  @@index([tenantId, fetchedAt])
+  @@map("source_items")
+}
+
+model Claim {
+  id                 String             @id @default(cuid())
+  tenantId           String             @map("tenant_id")
+  articleId          String             @map("article_id")
+  statement          String
+  riskLevel          RiskClassification @default(MEDIUM) @map("risk_level")
+  verificationStatus VerificationStatus @default(UNASSESSED) @map("verification_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+
+  article  Article              @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  evidence Evidence[]
+  records  VerificationRecord[]
+
+  @@index([tenantId, articleId])
+  @@map("claims")
+}
+
+model Evidence {
+  id            String   @id @default(cuid())
+  tenantId      String   @map("tenant_id")
+  claimId       String   @map("claim_id")
+  sourceUrl     String   @map("source_url")
+  sourceTitle   String   @map("source_title")
+  excerpt       String
+  capturedAt    DateTime @default(now()) @map("captured_at")
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, claimId])
+  @@map("evidence")
+}
+
+model VerificationRecord {
+  id            String             @id @default(cuid())
+  tenantId      String             @map("tenant_id")
+  claimId       String             @map("claim_id")
+  reviewerId    String             @map("reviewer_id")
+  previousState VerificationStatus @map("previous_state")
+  newState      VerificationStatus @map("new_state")
+  rationale     String
+  verifiedAt    DateTime           @default(now()) @map("verified_at")
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, claimId])
+  @@map("verification_records")
+}
+
+model SyndicationGrant {
+  id              String    @id @default(cuid())
+  tenantId        String    @map("tenant_id")
+  sourceArticleId String    @map("source_article_id")
+  targetTenantId  String    @map("target_tenant_id")
+  grantedById     String    @map("granted_by_id")
+  adaptationNotes String?   @map("adaptation_notes")
+  expiresAt       DateTime? @map("expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  sourceArticle Article @relation(fields: [sourceArticleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, targetTenantId])
+  @@map("syndication_grants")
+}
+
+// ============================================================================
+// 4. AI GOVERNANCE & KILL SWITCHES (D2.0-3, Sec 4.8)
+// ============================================================================
+
+model AiAgent {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  code           String
+  displayName    String   @map("display_name")
+  capability     String
+  allowedTools   String[] @map("allowed_tools")
+  maxRiskAllowed RiskClassification @default(LOW) @map("max_risk_allowed")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  logs   AiExecutionLog[]
+
+  @@unique([tenantId, code])
+  @@map("ai_agents")
+}
+
+model AiPolicy {
+  id                    String             @id @default(cuid())
+  tenantId              String             @map("tenant_id")
+  contentClass          String             @map("content_class")
+  maxRiskLevel          RiskClassification @map("max_risk_level")
+  allowAutoPublish      Boolean            @default(false) @map("allow_auto_publish")
+  requireHumanReview    Boolean            @default(true) @map("require_human_review")
+  minEvidenceSources    Int                @default(2) @map("min_evidence_sources")
+  rateLimitPerHour      Int                @default(20) @map("rate_limit_per_hour")
+  updatedByUserId       String?            @map("updated_by_user_id")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, contentClass])
+  @@map("ai_policies")
+}
+
+model AiExecutionLog {
+  id              String             @id @default(cuid())
+  tenantId        String             @map("tenant_id")
+  agentId         String             @map("agent_id")
+  modelName       String             @map("model_name")
+  action          String
+  inputSummary    String             @map("input_summary")
+  riskLevel       RiskClassification @map("risk_level")
+  outcome         AiExecutionOutcome
+  evidenceRefs    String[]           @map("evidence_refs")
+  tokensUsed      Int                @default(0) @map("tokens_used")
+  costUsdMicros   Int                @default(0) @map("cost_usd_micros")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  agent AiAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("ai_execution_logs")
+}
+
+model KillSwitchState {
+  id         String          @id @default(cuid())
+  networkId  String          @map("network_id")
+  tenantId   String?         @map("tenant_id")
+  agentId    String?         @map("agent_id")
+  scope      KillSwitchScope
+  engaged    Boolean         @default(false)
+  reason     String?
+  changedBy  String?         @map("changed_by")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  network Network @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  tenant  Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([scope, tenantId, agentId])
+  @@map("kill_switch_states")
+}
+
+// ============================================================================
+// 5. MEDIA ASSET MANAGEMENT & RIGHTS (Sec 4.6)
+// ============================================================================
+
+model MediaAsset {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  objectKey      String   @map("object_key")
+  mimeType       String   @map("mime_type")
+  altText        String   @map("alt_text")
+  width          Int?
+  height         Int?
+  sizeBytes      Int      @map("size_bytes")
+  uploadedById   String?  @map("uploaded_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variants MediaVariant[]
+  rights   MediaRights?
+  credits  MediaCredit[]
+  usages   MediaUsage[]
+
+  @@index([tenantId])
+  @@map("media_assets")
+}
+
+model MediaVariant {
+  id        String @id @default(cuid())
+  tenantId  String @map("tenant_id")
+  assetId   String @map("asset_id")
+  variant   String
+  objectKey String @map("object_key")
+  width     Int
+  height    Int
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, assetId])
+  @@map("media_variants")
+}
+
+model MediaRights {
+  id           String            @id @default(cuid())
+  tenantId     String            @map("tenant_id")
+  assetId      String            @unique @map("asset_id")
+  rightsHolder String            @map("rights_holder")
+  licenseType  String            @map("license_type")
+  status       MediaRightsStatus @default(PENDING_REVIEW)
+  expiresAt    DateTime?         @map("expires_at")
+  restrictions String?
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@map("media_rights")
+}
+
+model MediaCredit {
+  id      String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  assetId String @map("asset_id")
+  credit  String
+  source  String?
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, assetId])
+  @@map("media_credits")
+}
+
+model UploadSession {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  objectKey   String    @map("object_key")
+  mimeType    String    @map("mime_type")
+  createdById String    @map("created_by_id")
+  expiresAt   DateTime  @map("expires_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@index([tenantId])
+  @@map("upload_sessions")
+}
+
+model MediaUsage {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  assetId    String @map("asset_id")
+  articleId  String @map("article_id")
+  placement  String
+
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, assetId])
+  @@map("media_usages")
+}
+
+// ============================================================================
+// 6. AUDIENCE & NEWSLETTER (Global-News Harvest Port)
+// ============================================================================
+
+model ReaderProfile {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  email     String
+  locale    String   @default("en-US")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  preferences ReaderPreference?
+  savedStories SavedStory[]
+
+  @@unique([tenantId, email])
+  @@map("reader_profiles")
+}
+
+model ReaderPreference {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  readerId       String   @unique @map("reader_id")
+  categories     String[]
+  digestCadence  String   @default("DAILY") @map("digest_cadence")
+
+  reader ReaderProfile @relation(fields: [readerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("reader_preferences")
+}
+
+model SavedStory {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  readerId  String   @map("reader_id")
+  articleId String   @map("article_id")
+  savedAt   DateTime @default(now()) @map("saved_at")
+
+  reader ReaderProfile @relation(fields: [readerId], references: [id], onDelete: Cascade)
+
+  @@unique([readerId, articleId])
+  @@index([tenantId])
+  @@map("saved_stories")
+}
+
+model Newsletter {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  slug        String
+  title       String
+  cadence     String   @default("DAILY")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, slug])
+  @@map("newsletters")
+}
+
+model NewsletterSubscription {
+  id             String    @id @default(cuid())
+  tenantId       String    @map("tenant_id")
+  email          String
+  categories     String[]
+  subscribeAll   Boolean   @default(false) @map("subscribe_all")
+  consentGranted Boolean   @default(false) @map("consent_granted")
+  consentAt      DateTime? @map("consent_at")
+  unsubscribedAt DateTime? @map("unsubscribed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@map("newsletter_subscriptions")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  tenantId  String    @map("tenant_id")
+  userId    String    @map("user_id")
+  channel   String
+  subject   String
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([tenantId, userId])
+  @@map("notifications")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  articleId String   @map("article_id")
+  authorRef String   @map("author_ref")
+  body      String
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  reports CommentReport[]
+  actions ModerationAction[]
+
+  @@index([tenantId, articleId])
+  @@map("comments")
+}
+
+model CommentReport {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  commentId  String   @map("comment_id")
+  reason     String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, commentId])
+  @@map("comment_reports")
+}
+
+model ModerationAction {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  commentId   String   @map("comment_id")
+  moderatorId String   @map("moderator_id")
+  decision    String
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, commentId])
+  @@map("moderation_actions")
+}
+
+// ============================================================================
+// 7. BUSINESS, SAAS METERING & SPONSORSHIP (D2.0-1, D2.0-5)
+// ============================================================================
+
+model SubscriptionPlan {
+  id          String @id @default(cuid())
+  tenantId    String @map("tenant_id")
+  code        String
+  name        String
+  priceCents  Int    @map("price_cents")
+  currency    String @default("USD")
+  cadence     String @default("MONTHLY")
+
+  @@unique([tenantId, code])
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  readerRef String   @map("reader_ref")
+  planCode  String   @map("plan_code")
+  status    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@map("subscriptions")
+}
+
+model PaymentCustomer {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  provider   String
+  externalId String @map("external_id")
+
+  @@unique([tenantId, provider, externalId])
+  @@map("payment_customers")
+}
+
+model PaymentEvent {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  provider       String
+  eventType      String   @map("event_type")
+  amountCents    Int      @map("amount_cents")
+  currency       String   @default("USD")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, createdAt])
+  @@map("payment_events")
+}
+
+model AdPlacement {
+  id       String  @id @default(cuid())
+  tenantId String  @map("tenant_id")
+  slotKey  String  @map("slot_key")
+  active   Boolean @default(false)
+
+  @@unique([tenantId, slotKey])
+  @@map("ad_placements")
+}
+
+model Sponsor {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  name       String
+  disclosure String
+
+  campaigns Campaign[]
+
+  @@index([tenantId])
+  @@map("sponsors")
+}
+
+model Campaign {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  sponsorId  String   @map("sponsor_id")
+  title      String
+  startsAt   DateTime @map("starts_at")
+  endsAt     DateTime @map("ends_at")
+
+  sponsor Sponsor @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, sponsorId])
+  @@map("campaigns")
+}
+
+model Invoice {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  number     String   @unique
+  amountCents Int     @map("amount_cents")
+  currency   String   @default("USD")
+  status     String
+  issuedAt   DateTime @default(now()) @map("issued_at")
+
+  @@index([tenantId])
+  @@map("invoices")
+}
+
+// ============================================================================
+// 8. OPERATIONS, METERING, INCIDENTS & COMPLIANCE
+// ============================================================================
+
+model ProvisioningJob {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  step           Int
+  status         String
+  log            Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("provisioning_jobs")
+}
+
+model Deployment {
+  id        String   @id @default(cuid())
+  tenantId  String?  @map("tenant_id")
+  version   String
+  env       String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("deployments")
+}
+
+model Integration {
+  id       String  @id @default(cuid())
+  tenantId String  @map("tenant_id")
+  kind     String
+  name     String
+  enabled  Boolean @default(false)
+
+  @@index([tenantId])
+  @@map("integrations")
+}
+
+model Webhook {
+  id        String  @id @default(cuid())
+  tenantId  String  @map("tenant_id")
+  targetUrl String  @map("target_url")
+  eventType String  @map("event_type")
+  active    Boolean @default(true)
+
+  @@index([tenantId])
+  @@map("webhooks")
+}
+
+model BackgroundJob {
+  id             String   @id @default(cuid())
+  tenantId       String?  @map("tenant_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  jobType        String   @map("job_type")
+  status         String
+  attempts       Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([tenantId, status])
+  @@map("background_jobs")
+}
+
+model UsageRecord {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  metricKey  String   @map("metric_key")
+  quantity   Float
+  unit       String
+  periodDate DateTime @map("period_date")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, periodDate])
+  @@map("usage_records")
+}
+
+model CostRecord {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  category   String
+  amountUsd  Float    @map("amount_usd")
+  periodDate DateTime @map("period_date")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, periodDate])
+  @@map("cost_records")
+}
+
+model Incident {
+  id          String    @id @default(cuid())
+  tenantId    String?   @map("tenant_id")
+  severity    String
+  title       String
+  status      String
+  openedAt    DateTime  @default(now()) @map("opened_at")
+  resolvedAt  DateTime? @map("resolved_at")
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@map("incidents")
+}
+
+model ComplianceTask {
+  id                 String           @id @default(cuid())
+  tenantId           String           @map("tenant_id")
+  jurisdiction       String
+  category           String
+  title              String
+  status             ComplianceStatus @default(PENDING)
+  evidenceNote       String?          @map("evidence_note")
+  markedByUserId     String?          @map("marked_by_user_id")
+  markedCompleteAt   DateTime?        @map("marked_complete_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@map("compliance_tasks")
+}
+
+model RetentionPolicy {
+  id             String             @id @default(cuid())
+  networkId      String             @map("network_id")
+  entityName     String             @map("entity_name")
+  classification DataClassification
+  retentionDays  Int                @map("retention_days")
+  deletionMode   String             @map("deletion_mode")
+
+  network Network @relation(fields: [networkId], references: [id], onDelete: Cascade)
+
+  @@unique([networkId, entityName])
+  @@map("retention_policies")
+}
