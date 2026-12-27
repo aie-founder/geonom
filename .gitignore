@@ -1,0 +1,41 @@
+# Dependencies
+**/node_modules/
+**/.pnp
+**/.pnp.js
+
+# Build & Framework Outputs
+**/.next/
+**/out/
+**/dist/
+**/build/
+**/wwwroot/
+
+# .NET Build Artifacts
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+
+# IDE & OS
+**/.vs/
+**/.idea/
+**/.vscode/
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit real credentials)
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+*.pem
+*credentials*.json
+*service-account*.json
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

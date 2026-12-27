@@ -1,62 +1,37 @@
-# WorldNews BRD v2.0 — Google AI Studio Adaptation & Execution Prompt
+# Google AI Studio Master Execution Prompt — Project WorldNews / VeritasEngine
 
-Copy and paste this entire prompt into **Google AI Studio (Build mode)** *after* importing your project repository from GitHub (or uploading your clean source files). Do **not** ask it to write code until it completes Step 1 (the Repository Gap Audit).
-
----
-
-## Prompt to Paste into Google AI Studio
-
-You are acting as the lead full-stack architect and coding agent for **Project WorldNews / VeritasEngine** (News & Public Media Network Operating System).
-
-I have attached my existing repository and our distilled baseline spec (`BRD_v2_EXECUTION_BRIEF.md`). Your job is to **adapt and extend the existing codebase incrementally** to match the Version 2.0 BRD — **WITHOUT rewriting, duplicating, or deleting features that already exist and work.**
-
-### Mandatory Rule 1: Audit Before Coding (No Repetition)
-
-Before writing or modifying ANY code file, inspect every existing file in this workspace and produce a structured **Repository Gap Audit**:
-
-1. **Detected Stack & Structure**: List the current framework, language, database/auth setup, styling system, routes/pages, components, services, and environment variables.
-2. **Requirement-to-Code Mapping Table** covering every major BRD v2.0 module:
-   * Status values: `DONE` (reuse as-is), `PARTIAL` (extend/modify), `MISSING` (build new), `CONFLICT` (propose minimal migration).
-   * Modules to map:
-     * Multi-tenant core & tenant resolver (`tenant_id` isolation)
-     * Authentication, RBAC & individual accounts (no shared passwords)
-     * Network Control Center & Tenant Admin dashboards
-     * Publication Setup Wizard (idempotent, resumable lifecycle)
-     * Public Publication Website (responsive, SEO, structured data, trust pages)
-     * Editorial CMS & Reporter/Editor workflow states
-     * Media Asset Management (rights, credits, alt text, expiry)
-     * Source Registry & Ingestion Pipeline (RSS/API allowlist, provenance)
-     * Policy-Bounded Autonomous AI Agents & Escalation Queue + Kill Switches
-     * Global Multilingual / i18n / RTL foundations
-     * Verification / Fact-Checking, Corrections & Retractions
-     * Audit Logging & Observability
-     * Usage Metering / Entitlements (SaaS readiness)
-     * Business News Pilot Safeguards (disclosures, conflict-of-interest, market-sensitive review)
-3. **Reuse & Minimal-Change Plan**: Explicitly state which existing files will be **kept untouched**, which will be **modified**, and which **new files** will be added for Phase A (the immediate next milestone).
-4. **Open Decisions & Safe Defaults**: Note any BRD items that remain configurable (`network_brand_name`, `network_primary_domain`, payment provider, news source licences, cloud budget) and confirm you will use `.env.example` placeholders and safe mock/demo data instead of hardcoding values or fabricating credentials.
-
-**STOP after outputting the Repository Gap Audit and wait for my approval before modifying code.**
+## How to Use in Google AI Studio
+1. Open **Google AI Studio** and import/pull the GitHub repository: **`https://github.com/aie-founder/geonom`** (or attach the repo alongside `WorldNews_Master_BRD_Implementation_Blueprint_v2.txt`, `brd-v2-execution-brief.md`, `CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md`, and `PROJECT_STATUS_REGISTRY.md`).
+2. Copy and paste the **Brief Master Prompt** below verbatim into Google AI Studio.
+3. After Milestone `M7` passes all tests in Google AI Studio, push/sync back to `https://github.com/aie-founder/geonom` so we resume live GCP + Cloudflare production deployment in **Google Antigravity**.
 
 ---
 
-### Mandatory Rule 2: Binding Founder Decisions (Version 2.0)
+## Copy-Paste Brief Master Prompt for Google AI Studio
 
-All code and architecture decisions must honor these five approved decisions:
+```text
+Role: You are our Principal Full-Stack Architect, Lead TypeScript/Next.js Engineer, and QC Auditor for Project WorldNews / VeritasEngine (News & Public Media Network Operating System).
 
-1. **Commercial Model (`D2.0-1`): BOTH** — Operate WorldNews-owned publications AND support external SaaS/managed publishers on one shared multi-tenant core with strict tenant isolation, plans, usage metering, and billing integration points. Do not delay the internal pilot for automated billing.
-2. **Newsroom Model (`D2.0-2`): HYBRID** — Central network desk plus publication-level editors and reporters with explicit authority boundaries. Network policy must not silently overwrite tenant editorial decisions; tenants cannot override network legal/security controls.
-3. **AI Autonomy (`D2.0-3`): AUTONOMOUS WITH POLICY-BOUNDED CONTROL** — Agents may run approved workflows (monitoring, triage, clustering, briefs, drafting, translation, scheduling, and explicitly enabled low-risk publishing) using policy-as-code, scoped agent identities, source allowlists, evidence thresholds, content risk classification, rate limits, audit logs, rollback/corrections, and per-tenant/per-agent/global kill switches. High-impact or legally sensitive content (politics/elections, conflict, safety emergencies, health, allegations, crime suspects, minors, identity-sensitive claims, financial recommendations, market-moving claims, legal disputes, unverified breaking news) **MUST** escalate to a qualified human editor before publication.
-4. **Language Strategy (`D2.0-4`): GLOBAL MULTILINGUAL** — Treat language, locale, script, RTL direction, country/region, timezone, and currency as separate attributes from day one. Support linked original + translated stories, provenance, glossary, localized SEO (`hreflang`), and wave-based language activation. Do not auto-publish sensitive machine translations without qualified human review.
-5. **First Launch (`D2.0-5`): BUSINESS NEWS** — The first pilot and reference tenant is a business-news portal. Prioritize official filings/regulators/central banks/government statistics, data licensing metadata, conflict-of-interest disclosures, separation of news/opinion/sponsored/promotion, and human review for market-moving or investment-relevant claims.
+Repository to pull and execute: https://github.com/aie-founder/geonom
 
----
+Before writing any code, read these 4 normative files in the repository root in full:
+1. WorldNews_Master_BRD_Implementation_Blueprint_v2.txt (Master v2.0 Specification & Founder Decisions D2.0-1 through D2.0-5)
+2. CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md (Forensic audit of worldnew_story/ and Global-News/ and exact reuse/porting plan)
+3. brd-v2-execution-brief.md (Modular monolith architecture, schema, state machines, /api/v1 contracts, and Milestones M1–M7)
+4. PROJECT_STATUS_REGISTRY.md (Single source of truth for task state, changed files, test verification, bottlenecks, and sync logs)
 
-### Mandatory Rule 3: Execution Discipline
+STRICT NON-NEGOTIABLE EXECUTION RULES:
+1. ZERO ERROR, ZERO REPETITION, ZERO SHORTCUT, ZERO DILUTION, ZERO HALLUCINATION:
+   - Implement every Milestone (M1 through M7) completely with working, type-safe code, real UI states (loading, empty, error, success, permission-denied), server-side RBAC, and strict tenant_id isolation. Never use "// TODO: implement later" stubs or fake mock claims.
+   - Reuse and upgrade the existing Next.js + TypeScript + Tailwind codebase in worldnew_story/ (consolidating/removing the duplicate worldnew_story/worldnews-app/ boilerplate and fixing all audited bugs) and harvest/port the 4 identified capabilities from Global-News/ (category newsletter + HTML templates, FX currency converter for the Business News Pilot, weather/city lookup bulletin, and Amiri RTL + Poppins fonts) into TypeScript. Do NOT run or extend the legacy EOL .NET Core 2.2 / MySQL / Vue 2 runtimes.
+   - Honor all 5 binding Founder Decisions: D2.0-1 (Owned + SaaS multi-tenant core with metering), D2.0-2 (Hybrid central + tenant newsroom authority), D2.0-3 (Policy-bounded autonomous AI with mandatory human escalation for high-risk/market-moving claims and global/tenant/agent kill switches), D2.0-4 (Global multilingual + RTL foundations from Day 1), and D2.0-5 (Business News Pilot as the primary reference tenant with source-licensing, delay, content-label, and conflict-of-interest safeguards).
+   - Never fabricate API keys, domain ownership, legal approvals, editorial facts, quotes, or citations. Use environment variables (.env.example) with safe dev/mock fallbacks when external credentials are absent. Do NOT provision paid live GCP/Cloudflare infrastructure (live cloud cutover happens next in Google Antigravity).
 
-* Work in **small, testable milestones** — do not dump a massive unreviewed rewrite in one pass.
-* Preserve the repository's existing working stack unless a change is strictly required for tenant isolation or security.
-* Never fabricate API keys, domain ownership, legal approvals, editorial facts, citations, quotes, or sources.
-* Never expose secrets in client-side code; use environment variables / secret management and `.env.example` placeholders.
-* Ensure every tenant-owned record includes `tenant_id` and enforce authorization **server-side** (deny-by-default).
-* Include loading, error, empty, success, and permission-denied states for every UI screen you add or modify.
-* After each milestone, list: (a) files modified, (b) files added, (c) what existing code was reused, (d) how to test/verify, and (e) remaining backlog items.
+2. MANDATORY PRE-TASK & POST-TASK DOCUMENT SYNC PROTOCOL:
+   - BEFORE starting each Milestone/Task: Update PROJECT_STATUS_REGISTRY.md to set that task's status to IN_PROGRESS, listing the exact files you plan to create/modify and confirming zero duplication of existing work.
+   - AFTER finishing and testing each Milestone/Task: Update PROJECT_STATUS_REGISTRY.md (and relevant docs/openapi specs) to mark the task DONE and append a numbered Sync Log entry detailing: (a) what was built, (b) exact files created/modified, (c) build/typecheck/tests executed and remaining, (d) current bottlenecks/assumptions, and (e) next action play — so any future agent or engineer in Google AI Studio or Google Antigravity can resume seamlessly without context loss.
+   - Keep chat responses brief and executive; put full technical and audit detail inside PROJECT_STATUS_REGISTRY.md and the project docs.
+
+START NOW WITH STEP 0 -> MILESTONE M1:
+Confirm your inspection of PROJECT_STATUS_REGISTRY.md and CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md, mark M1 as IN_PROGRESS in PROJECT_STATUS_REGISTRY.md, execute Milestone M1 completely, verify typecheck/tests, update PROJECT_STATUS_REGISTRY.md with Sync Entry #002, and report concisely.
+```
