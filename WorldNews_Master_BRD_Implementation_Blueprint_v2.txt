@@ -1,0 +1,2517 @@
+PROJECT: NEWS & PUBLIC MEDIA NETWORK OPERATING SYSTEM
+MASTER PRODUCT REQUIREMENTS, BUSINESS REQUIREMENTS & IMPLEMENTATION BLUEPRINT
+Version: 2.0
+Prepared: 27 December 2026
+Status: Founder decisions incorporated / implementation baseline
+Source: Newsportal_BRD_Plan_v_i.txt, expanded and reorganized into an execution-oriented specification.
+
+======================================================================
+0. IMPORTANT IMPLEMENTATION NOTE
+======================================================================
+
+This document is the master build brief for an AI coding agent and the human
+team supervising it. It is not permission to deploy production infrastructure,
+spend money, register domains, publish news, or submit legal applications
+without explicit human approval.
+
+The platform must be built in independently testable phases. The agent must
+first inspect the repository and the actual cloud accounts, explain the plan,
+and request approval before destructive operations, paid services, DNS changes,
+production deployment, data migration, or public publishing.
+
+Do not fabricate API credentials, domain ownership, legal approvals, publisher
+registrations, editorial facts, or third-party licences. Use environment
+variables and secret managers. Provide safe mock/demo mode when credentials are
+not available.
+
+The original BRD contains repeated, exploratory, and sometimes contradictory
+ideas. This document preserves its core vision and useful requirements while
+turning them into a coherent product plan. The founder's five Version 2.0
+decisions are binding product-direction requirements and supersede conflicting
+Version 1.0 defaults. Remaining OPEN items are limited to decisions not yet
+provided by the founder. Where a default is proposed, it is a reversible
+implementation default, not a claim that the founder has approved it.
+
+======================================================================
+0.1 VERSION 2.0 — APPROVED FOUNDER DECISIONS
+======================================================================
+
+The following decisions were explicitly confirmed by the founder for Version
+2.0 and MUST be reflected in architecture, product scope, implementation,
+testing, and operational documentation. They are not open questions.
+
+D2.0-1 COMMERCIAL MODEL: BOTH
+- WorldNews will operate its own portfolio of publications AND commercialize
+the underlying platform as a SaaS/managed-publishing product for external
+publishers.
+- Build a shared multi-tenant core with strict tenant isolation, configurable
+plans, usage metering, billing integration points, tenant onboarding, and
+operator-owned tenants.
+- Internal publications and external customer publications use the same
+publishing engine, but have distinct ownership, contracts, data boundaries,
+branding and support entitlements.
+- SaaS customer onboarding, billing and self-service can be released in staged
+milestones; do not delay the internal pilot for a fully automated billing stack.
+
+D2.0-2 NEWSROOM MODEL: HYBRID
+- Operate a central network newsroom/desk for shared standards, monitoring,
+research, cross-publication coordination, shared investigations and approved
+syndication.
+- Each publication also has its own accountable publisher/editorial lead and
+publication-level reporters/editors, with local subject, language and audience
+expertise.
+- Define explicit authority boundaries: network policy does not silently
+rewrite tenant editorial decisions; tenant staff cannot override network-wide
+legal/security controls.
+- Shared stories must be deliberately adapted to each publication's audience,
+language, jurisdiction and editorial mission. Cross-posting is not automatic.
+
+D2.0-3 AI AUTONOMY: AUTONOMOUS WITH POLICY-BOUNDED CONTROL
+- AI agents are intended to autonomously execute approved operational and
+editorial workflows, including source monitoring, triage, clustering, research
+brief preparation, drafting, translation, metadata, scheduling and publication
+of content classes explicitly enabled by an authorized policy.
+- Autonomy is capability, not blanket permission. Use policy-as-code, scoped
+agent identities, least-privilege tools, source allowlists, evidence thresholds,
+content risk classification, publication-specific rules, rate limits, kill
+switches, audit logs and rollback/correction workflows.
+- Low-risk, well-evidenced content may be auto-published only after the tenant
+and network policy explicitly enable that class and the workflow passes
+acceptance tests. Examples may include routine market data summaries from
+licensed/official feeds, scheduled corporate disclosures, weather/transport
+bulletins from authoritative feeds, or structured calendar updates.
+- High-impact or legally sensitive content MUST be escalated to a qualified
+human editor before publication. This includes elections/politics, armed
+conflict, public safety emergencies, health, allegations, crime suspects,
+minors, identity-sensitive claims, financial recommendations, market-moving
+claims, legal disputes and unverified breaking news.
+- Never allow an agent to invent sources, quotes, facts, interviews, data or
+attributions; bypass rights/licensing; impersonate a human; suppress corrections;
+or change its own permissions or policies.
+- Maintain a human override, pause-all-publishing control, per-tenant and
+per-agent kill switches, and incident response. The accountable publisher and
+editor remain responsible for publication governance.
+
+D2.0-4 LANGUAGE STRATEGY: GLOBAL MULTILINGUAL
+- Internationalization and localization are foundational architecture
+requirements from the first release. Support language, locale, script,
+right-to-left direction, country/region, timezone and currency as separate
+attributes.
+- Design the content model for original-language stories and linked
+translations, language-specific editorial review, translation provenance,
+terminology/glossary management, localized SEO metadata and language-aware
+search/indexing.
+- Global multilingual capability does not mean every language is fully
+operational at initial launch. Release languages in validated waves according
+to editorial capacity, qualified reviewers, audience need and legal context.
+- Do not auto-publish machine translations of sensitive/high-impact content
+without qualified language review. Preserve original quotes and names and
+record translation lineage.
+
+D2.0-5 FIRST LAUNCH: BUSINESS NEWS
+- The first public pilot publication will be a business-focused news portal.
+- Initial coverage should be configurable and may include business, companies,
+markets, economy, trade, industry, entrepreneurship, technology/business,
+startups, investment news and corporate disclosures, subject to the final
+editorial charter and jurisdictional scope.
+- Prioritize business-news source licensing, official corporate/exchange
+filings, regulator and central-bank releases, government statistics, company
+announcements, credible interviews, financial-data rights, conflict-of-interest
+controls and market-sensitive publication safeguards.
+- Do not publish investment advice, price-sensitive claims or unsupported
+financial analysis as fact. Separate reporting, opinion, sponsored material and
+financial promotion; require human review for potentially market-moving or
+investment-relevant content.
+- Use this business publication as the first end-to-end validation of tenant
+provisioning, newsroom workflows, AI autonomy controls, localization, analytics
+and monetization. Expand to other publication categories only after pilot
+evidence and quality gates.
+
+VERSION 2.0 PRIORITY ORDER
+1. Build the multi-tenant core for both owned media and SaaS customers.
+2. Implement the hybrid central/tenant newsroom authority model.
+3. Implement autonomous agents with policy-bounded publishing and mandatory
+   escalation for high-risk content.
+4. Build global multilingual foundations immediately; activate languages in
+   operationally supported waves.
+5. Launch the first business publication as the pilot and reference tenant.
+
+These approved decisions supersede contrary Version 1.0 defaults in later
+sections. The remaining founder decisions are listed in Section 19.
+
+======================================================================
+1. EXECUTIVE SUMMARY
+======================================================================
+
+1.1 Product definition
+
+Build a cloud-based, AI-assisted, multi-tenant News Media Network Operating
+System (working name: Project WorldNews / VeritasEngine).
+
+It is a central platform from which an owner/operator can create, configure,
+launch, manage, and operate many independent online news publications.
+
+A new publication should be created through a guided setup wizard. The operator
+provides:
+- Publication name and brand identity.
+- Primary domain and any aliases.
+- Publication type: general, regional, national, city/local, language,
+  industry, interest, community, or specialist niche.
+- Geographic and audience scope.
+- Languages and localization settings.
+- Editorial mission, coverage scope, tone, style guide, and prohibited content.
+- Initial categories, sections, tags, and navigation.
+- Theme/template and layout choices.
+- Editorial team, roles, permissions, and workflow.
+- News sources and permitted ingestion methods.
+- SEO, analytics, monetization, and distribution configuration.
+
+The platform provisions the tenant, configures its site, connects its domain,
+applies its theme and taxonomy, creates its editorial workspace, and makes it
+available for content operations. The target experience is “one-click” after
+the required inputs, credentials, approvals, and DNS/domain ownership checks
+are complete. The system must never imply that DNS, legal registration, or
+third-party account approvals can be bypassed.
+
+1.2 Vision
+
+Build one of the world's largest and most diverse news and online media
+networks during this decade, serving audiences across continents, countries,
+regions, languages, communities, demographics, interests, and specialist
+sectors.
+
+The ambition expressed by the founder is to reach approximately one-third of
+the world's population over time. This is a long-term ambition, not a forecast
+or guaranteed KPI. Product and infrastructure decisions should support
+international expansion without treating audience reach as more important than
+accuracy, safety, legality, or editorial independence.
+
+1.3 Mission
+
+Enable a broad portfolio of credible, useful, timely, accessible, and locally
+relevant publications. Cover the full range of news categories while respecting
+local context and giving audiences transparent information about sources,
+authorship, corrections, and editorial responsibility.
+
+1.4 Core product promise
+
+ONE PLATFORM. MANY PUBLICATIONS. ONE GOVERNED OPERATING SYSTEM.
+
+The platform is not merely a website template generator. It includes:
+- Network-level administration.
+- Tenant/publication provisioning and lifecycle management.
+- Independent branded publication websites.
+- Centralized identity and access management.
+- Editorial CMS and newsroom workflow.
+- Reporter and editor workspaces.
+- Autonomous AI agents operating within explicit policy, evidence, risk and
+  permission boundaries, with human escalation for high-risk material.
+- Hybrid central and publication-level newsroom operations with attributable
+  editorial ownership and audit trails.
+- Multi-language and multi-region publishing.
+- Search, SEO, structured data, and AI discoverability support.
+- Media asset management.
+- Audience features, newsletters, notifications, and optional comments.
+- Monetization and analytics.
+- Security, compliance, backups, observability, and disaster recovery.
+
+1.5 Product principles
+
+1. Accountable autonomy: AI may execute approved workflows autonomously, but
+   publishers/editors remain accountable and high-risk content is escalated.
+2. Accuracy before speed: automatic publication is limited to explicitly
+   approved low-risk classes with traceable evidence and tested safeguards.
+3. Tenant isolation: one publication must never access another publication's
+   private content, users, drafts, analytics, or configuration unless an
+   authorized network-level workflow explicitly permits it.
+4. Reusable platform: shared code and services, independent tenant identities.
+5. Configurable, not forked: portal variation should come from configuration,
+   themes, feature flags, templates, and permissions, not separate codebases.
+6. Evidence and provenance: preserve source URLs, timestamps, licences,
+   editorial changes, AI assistance records, and corrections.
+7. Security by default: least privilege, secure sessions, secret management,
+   audit logs, rate limits, and tested recovery.
+8. Cost-aware scale: begin with the simplest architecture that supports the
+   validated product; scale components when measured demand requires it.
+9. Accessibility and localization: mobile-first, accessible, multilingual,
+   culturally aware.
+10. No deceptive growth: no fake authors, fake engagement, fabricated sources,
+    fabricated credentials, or misleading AI claims.
+
+======================================================================
+2. SOURCE BRD: REQUIREMENTS TO PRESERVE
+======================================================================
+
+The original draft contains the following major ideas, all retained in this
+blueprint:
+
+A. Brand/domain ecosystem:
+- A master brand and a family of global, regional, country, city, and niche
+  publications.
+- Proposed names include Times of World / The World Times variants,
+  timesofworld.news, timesofworldjournal.news/.com, theworldtimes.news,
+  theglobaltimes.news, regional Times of [region] names, and numerous
+  category-specific names such as timesofbusiness.news, timesofpolitics.news,
+  timesofsports.news, timesofventure.news, worldtradepost.news,
+  worldfinancialpost.news, worldsource.news, and truesource.news.
+- These are candidate names only. Availability, trademark clearance, domain
+  ownership, and likelihood of confusion must be checked before use.
+
+B. Multi-portal structure:
+- Central network administration.
+- Multiple independent publications.
+- Master, thematic, continental, country, subregional, local, language, and
+  long-tail niche publications.
+- Hybrid use of subdirectories, subdomains, and separate domains depending on
+  editorial identity, brand, technical, legal, and SEO needs.
+
+C. Technology direction:
+- Google Cloud Platform and Firebase as the preferred initial cloud ecosystem.
+- Cloudflare for DNS, CDN, WAF, DDoS mitigation, and domain routing.
+- Gemini / Vertex AI for AI assistance and agents.
+- Next.js / React or an equivalent server-rendered web framework.
+- PostgreSQL / Cloud SQL for core relational data.
+- Cloud Storage for media.
+- Cloud Build or an equivalent CI/CD system.
+- Terraform or another Infrastructure-as-Code system.
+- BigQuery and Looker Studio for analytics at later scale.
+- Pub/Sub, Cloud Tasks, Cloud Run, and/or GKE for asynchronous and scalable
+  workloads as justified.
+
+D. Platform capabilities:
+- IAM, roles, permissions, SSO strategy.
+- Headless CMS and publishing workflow.
+- Media library and image optimization.
+- Search and indexing.
+- Analytics and reporting.
+- Personalization and recommendations.
+- Monetization and advertising.
+- Localization and translation.
+- Notifications and communication.
+- Comment and community moderation.
+- API gateway and CI/CD.
+- Automated portal provisioning and lifecycle management.
+
+E. Newsroom operations:
+- AI ingestion and suggestions from permitted sources.
+- AI-assisted summaries and first drafts.
+- Human fact-checking, editing, and approval.
+- Scheduled and immediate publishing.
+- Cross-publication content discovery and controlled syndication.
+- Internal assignments, comments, review queues, and performance reporting.
+
+F. Execution approach:
+- Early visual MVP.
+- Real backend and multi-tenancy.
+- Portal setup wizard.
+- Launch of two or three pilot publications.
+- Expansion to hundreds of publications only after security, editorial,
+  operational, and cost controls are proven.
+
+G. Compliance:
+- Media law, defamation, privacy, contempt, hate/incitement, national security,
+  reporting restrictions, copyright, trademarks, data privacy, advertising,
+  platform moderation, company/tax/employment matters, and local registration.
+- The source draft's Bangladesh regulatory section must be treated as a
+  checklist for professional verification, not as confirmed current legal
+  advice. It mentions PID/MOIB and online media policy, but legal names,
+  statutes, forms, fees, and processes can change.
+
+H. AI discoverability and digital presence:
+- Structured data, accurate publisher identity, author pages, knowledge
+  consistency, webmaster tools, PR, and credible external references.
+- The source draft also contains a separate business-directory/portfolio
+  visibility discussion. For this product, apply only the relevant media-brand
+  and publisher-entity principles; do not automatically register news outlets
+  in irrelevant business directories or create artificial knowledge graph
+  entries.
+
+======================================================================
+3. USERS, ACTORS, AND PERMISSION MODEL
+======================================================================
+
+3.1 Network-level actors
+
+1. Platform Owner / Super Admin
+- Owns the platform and global configuration.
+- Creates and suspends tenants.
+- Manages network-wide users, service integrations, plans, limits, and
+  security policies.
+- Views network-wide operational and financial dashboards.
+- Can access tenant data only through explicit, logged, authorized support or
+  governance workflows.
+
+2. Network Operations Admin
+- Provisions domains, environments, templates, services, and tenant settings.
+- Monitors tenant health and platform usage.
+- Cannot silently alter editorial content.
+
+3. Network Editorial Director
+- Defines network editorial standards and cross-network policies.
+- May oversee shared content desks and cross-publication syndication.
+- Does not automatically override a publication's editor unless granted
+  explicit governance authority.
+
+4. Network Legal / Compliance Officer
+- Maintains compliance checklists, takedown workflows, retention policies,
+  and incident records.
+- Access is limited to required records and approved purposes.
+
+5. Network Finance / Monetization Admin
+- Manages platform plans, billing, revenue reporting, ad integrations, and
+  subscription configuration.
+- No default editorial publishing permission.
+
+3.2 Tenant/publication actors
+
+1. Publisher / Tenant Owner
+- Owns the publication's account and configuration.
+- Appoints the editor and newsroom team.
+- Controls publication-specific billing, domain, brand, and settings.
+
+2. Tenant Administrator
+- Manages users, roles, categories, settings, integrations, and routine
+  operations for one publication.
+
+3. Editor-in-Chief
+- Accountable for the publication's editorial output.
+- Approves sensitive/high-risk stories and manages editorial standards.
+
+4. Managing Editor / Section Editor
+- Assigns stories, reviews drafts, requests changes, approves content within
+  assigned scope, and schedules publication.
+
+5. Reporter / Journalist
+- Creates and edits assigned stories.
+- Uploads media and source notes.
+- Submits stories for review.
+- Cannot publish unless specifically granted a permission.
+
+6. Copy Editor / Fact Checker
+- Reviews language, claims, sourcing, dates, names, figures, and corrections.
+- Records verification status and evidence.
+
+7. Photojournalist / Media Contributor
+- Uploads assets, captions, rights information, and metadata.
+- Cannot publish articles by default.
+
+8. Social / Audience Editor
+- Prepares social copy, newsletters, push alerts, and distribution packages.
+- Publishing access is scoped and logged.
+
+9. Moderator
+- Reviews user-generated comments, reports, and community flags.
+
+10. Advertiser / Sales Manager
+- Manages approved campaigns, placements, and sponsor records.
+- Cannot edit editorial content or disguise sponsored content as independent
+  reporting.
+
+11. Subscriber / Reader
+- Reads content, manages preferences, subscription, privacy settings, and
+  optional community participation.
+
+12. Freelancer / Guest Contributor
+- Restricted access to assigned content and limited assets.
+- No access to internal tenant-wide user data or unrelated drafts.
+
+3.3 Permission rules
+
+- Use role-based access control (RBAC), with resource and tenant scope.
+- Support custom roles only after a secure default role matrix exists.
+- Enforce authorization on the server/API, not only in the interface.
+- Every tenant-owned record must have tenant_id.
+- Enforce tenant isolation in application queries and database policy.
+- Add publication_id/tenant_id to audit events.
+- Use least privilege and deny-by-default.
+- Require MFA for privileged users where supported.
+- Support user deactivation, session revocation, password reset, and recovery.
+- Network support access must be time-limited, reason-coded, and audited.
+- No shared generic reporter/admin passwords. Every person receives an
+  individual account. The phrase "reporter logs in with admin password" in the
+  initial verbal concept must be implemented as role-based individual login,
+  not a shared administrator credential.
+
+3.4 Initial permission matrix
+
+Platform Owner:
+- All platform operations, tenant lifecycle, global policies.
+- Editorial access only under explicit audited override.
+
+Tenant Owner:
+- Full access to one tenant's settings, team, content, billing, and analytics.
+
+Tenant Admin:
+- Tenant configuration and users, but sensitive ownership/billing operations
+  can remain owner-only.
+
+Editor-in-Chief:
+- All editorial content and approvals for assigned tenant.
+- Sensitive content approval and corrections.
+
+Editor:
+- Edit/review/approve within configured sections.
+- Publish only if permission granted.
+
+Reporter:
+- Create/edit own or assigned drafts, upload media, submit for review.
+- No final publish by default.
+
+Fact Checker:
+- Review claims and evidence, add verification notes, request corrections.
+- No publish by default.
+
+Audience/Social Editor:
+- Distribution tasks and approved story access.
+
+Moderator:
+- Comments/community tools only.
+
+Reader:
+- Public content and own account.
+
+======================================================================
+4. PRODUCT MODULES
+======================================================================
+
+4.1 Network Control Center
+
+Purpose: the single control plane for all publications.
+
+Required screens:
+- Overview dashboard: number of tenants, active/inactive portals, domain
+  health, deployment status, content volume, users, usage, costs, incidents.
+- Tenant directory with filters, status, owner, domain, region, category,
+  plan, created date, and health.
+- Create publication wizard.
+- Tenant detail and lifecycle actions.
+- Global users and role assignments.
+- Template/theme library.
+- Global taxonomy and optional shared taxonomies.
+- Source registry and ingestion policy.
+- AI model/provider and prompt configuration.
+- Integration registry.
+- Network-wide editorial standards and policy versions.
+- Usage, billing, cost, and quota management.
+- Audit log and incident console.
+- Feature flags and release controls.
+- System health and deployment status.
+
+4.2 Publication Setup Wizard
+
+The wizard must be idempotent, resumable, validated, and safe to retry.
+
+Step 1: Identity
+- Publication name.
+- Short name.
+- Slug.
+- Description.
+- Logo, favicon, brand assets.
+- Publication type.
+- Parent network/brand relationship.
+- Contact and public publisher information.
+
+Step 2: Domain
+- Primary domain.
+- Optional aliases and redirect domains.
+- Domain ownership verification.
+- DNS instructions and status.
+- HTTPS/SSL status.
+- Canonical host selection.
+- Domain conflict check inside platform.
+- External trademark/legal clearance is a separate human gate.
+
+Step 3: Editorial identity
+- Mission and coverage statement.
+- Audience/geographic scope.
+- Editorial voice and style guide.
+- Language(s).
+- Political/editorial stance disclosure where relevant.
+- Topics included and excluded.
+- Sensitivity policy.
+- Corrections and right-of-reply policy.
+
+Step 4: Portal type and layout
+- General news, business, finance, technology, politics, sports, culture,
+  science, health, education, local, national, regional, community, or custom.
+- Select template.
+- Homepage modules.
+- Header/footer/navigation.
+- Article page layout.
+- Sidebar and ad placement settings.
+- Responsive preview.
+
+Step 5: Taxonomy
+- Categories and subcategories.
+- Tags.
+- Regions, countries, cities.
+- Topics and entities.
+- Languages.
+- Default navigation.
+- Avoid duplicate/near-duplicate taxonomy creation.
+
+Step 6: Team and permissions
+- Invite owner/admin/editor/reporters.
+- Assign roles and sections.
+- Require individual accounts and MFA for privileged roles.
+- Configure approval workflow.
+
+Step 7: News sources and AI
+- Add approved RSS feeds, APIs, official sources, licensed wires, or manual
+  sources.
+- Define source usage rights and allowed actions.
+- Configure AI assistance level.
+- Define human approval requirements.
+- Configure source credibility notes and priority.
+- No scraping or republication of copyrighted material without permission.
+
+Step 8: SEO and distribution
+- Publisher identity.
+- Organization/NewsMediaOrganization schema as appropriate.
+- Article schema.
+- Author pages.
+- Sitemap and news sitemap where eligible.
+- robots.txt.
+- Canonical URLs.
+- Social metadata.
+- Webmaster verification.
+- Analytics and consent configuration.
+- Newsletter and push settings.
+
+Step 9: Monetization
+- Free, ad-supported, subscription, membership, sponsored, or mixed model.
+- Ad provider configuration.
+- Subscription provider configuration.
+- Sponsor disclosure settings.
+- Tax and billing configuration where applicable.
+- Do not activate paid features until required accounts and policies exist.
+
+Step 10: Review and provision
+- Validate all fields.
+- Show DNS and legal prerequisites.
+- Show a provisioning plan and estimated cost class.
+- Require explicit confirmation.
+- Create tenant in pending state.
+- Provision configuration and infrastructure.
+- Verify health checks.
+- Activate only after all required checks pass.
+- Provide setup report and rollback path.
+
+Tenant lifecycle states:
+DRAFT -> PENDING_VERIFICATION -> PROVISIONING -> STAGING -> ACTIVE ->
+SUSPENDED -> ARCHIVED / DELETED (subject to retention and legal hold).
+
+4.3 Publication Website
+
+Each publication must have an independent public-facing site driven by shared
+components and tenant configuration.
+
+Core public pages:
+- Homepage.
+- Category/section pages.
+- Article detail page.
+- Search results.
+- Author/reporter profile.
+- About.
+- Contact.
+- Editorial policy.
+- Corrections policy.
+- Privacy policy.
+- Terms of use.
+- Cookie preferences where applicable.
+- Advertise / media kit.
+- Newsletter signup.
+- Accessibility statement.
+- Sitemap.
+- 404 and error pages.
+
+Homepage modules:
+- Breaking news banner (editor-controlled).
+- Lead story / hero.
+- Latest news.
+- Top stories / editor's picks.
+- Category sections.
+- Regional/local sections.
+- Trending topics (clearly algorithmic).
+- Video/audio/podcast modules if enabled.
+- Newsletter module.
+- Sponsored modules clearly labelled.
+- Related publications module if enabled.
+
+Public website requirements:
+- Responsive mobile-first layout.
+- Server-side rendering or static generation where appropriate.
+- Fast page load and optimized images.
+- Accessible keyboard navigation and semantic HTML.
+- Clear date/time and timezone display.
+- Visible author, publication, update time, and corrections where applicable.
+- Related stories based on topic and editorial curation.
+- No fabricated engagement counters or fake social proof.
+- Tenant-specific brand, theme, navigation, SEO, and features.
+
+4.4 Editorial CMS
+
+Content types:
+- News article.
+- Breaking news update/live blog.
+- Analysis/opinion.
+- Interview.
+- Explainer.
+- Feature/long-form.
+- Review.
+- Press release (clearly labelled).
+- Photo story/gallery.
+- Video story.
+- Audio/podcast.
+- Newsletter.
+- Correction/update notice.
+- Sponsored content (clearly labelled).
+- Event listing (optional).
+- Fact-check article (optional).
+
+Article fields:
+- Headline.
+- Alternative headline / SEO title.
+- Deck / summary.
+- Body blocks.
+- Author(s).
+- Editor.
+- Publication/tenant.
+- Section/category.
+- Tags.
+- Geographic entities.
+- People/organizations/entities.
+- Dateline.
+- Created, modified, scheduled, and published timestamps.
+- Language and translations.
+- Featured image and caption.
+- Image/video/audio rights and credits.
+- Source list and source notes.
+- Claim verification checklist.
+- Related stories.
+- SEO title/description/canonical.
+- Social title/description/image.
+- Structured data fields.
+- AI assistance disclosure/internal provenance.
+- Content status.
+- Correction history.
+- Legal review flag.
+- Sensitivity classification.
+- Embargo and hold flags.
+
+Editorial states:
+IDEA -> ASSIGNED -> RESEARCHING -> DRAFT -> SUBMITTED ->
+FACT_CHECK / COPY_EDIT -> EDITOR_REVIEW -> APPROVED ->
+SCHEDULED -> PUBLISHED -> UPDATED / CORRECTED / RETRACTED / ARCHIVED.
+
+Transitions must be permission-controlled. A story can return to draft or review.
+Sensitive stories can require multiple approvals. Retractions must preserve an
+audit record and public explanation where appropriate.
+
+Editor features:
+- Rich block editor.
+- Autosave and draft recovery.
+- Revision history and compare.
+- Restore prior version.
+- Assignment board and deadlines.
+- Internal comments and annotations.
+- Approval queues.
+- Preview as desktop/mobile.
+- Schedule and publish/unpublish.
+- Embargo support.
+- Related story linking.
+- Media library.
+- Source/evidence panel.
+- AI assistant panel.
+- SEO preview.
+- Social preview.
+- Article performance panel.
+- Correction/retraction workflow.
+- Content export.
+
+4.5 Reporter Workspace
+
+Reporter dashboard:
+- My assignments.
+- Drafts.
+- Submitted stories.
+- Editor feedback.
+- Deadlines.
+- Research/source notebook.
+- Media uploads.
+- Notifications.
+- Published stories.
+- Performance view where allowed.
+
+Reporter workflow:
+1. Reporter signs in using personal account.
+2. Opens assigned task or creates a permitted pitch.
+3. Adds notes, sources, interview details, media, and claims.
+4. Writes or uses approved AI assistance.
+5. Completes source and verification checklist.
+6. Submits for review.
+7. Responds to editor feedback.
+8. Tracks publication status.
+9. Can request correction after publication.
+
+Never ask reporters to use a shared administrator password.
+
+4.6 Media Asset Management
+
+- Upload images, audio, video, documents, graphics.
+- Store rights holder, licence, source, credit, consent, expiry, and permitted
+  territories/uses.
+- Tenant-aware asset access.
+- Automatic image resize, crop variants, WebP/AVIF conversion where supported.
+- Metadata extraction and optional AI tagging.
+- Alt text field and accessibility review.
+- Caption and credit requirements.
+- Duplicate detection.
+- Video transcoding can be a later phase.
+- Signed upload/download URLs where appropriate.
+- Malware scanning for uploads.
+- Retention and deletion workflow.
+- Do not remove metadata/credits when rights require them.
+
+4.7 News Sourcing and Aggregation
+
+Permitted source types:
+- RSS feeds whose terms permit the intended use.
+- Official APIs.
+- Licensed news wires and syndication feeds.
+- Government and institutional releases.
+- Public datasets with compatible licences.
+- Direct reporter submissions.
+- Original interviews and field reporting.
+- User-submitted material under explicit terms and moderation.
+
+Ingestion pipeline:
+1. Poll or receive source feed.
+2. Record source identity, URL, published time, fetched time, and licence/
+   permitted-use policy.
+3. Normalize headline, snippet, author, language, entities, and links.
+4. Deduplicate near-identical stories.
+5. Cluster related coverage by event/topic.
+6. Classify by tenant relevance and category.
+7. Identify potentially sensitive claims.
+8. Generate an internal summary/brief with source links.
+9. Place in an editorial discovery queue.
+10. Policy engine routes eligible items to autonomous workflows; an editor is
+    engaged when evidence, rights, risk, editorial scope or policy thresholds
+    require human judgment.
+
+Important:
+- Aggregation does not mean copying full articles.
+- A source URL and attribution do not automatically grant republication rights.
+- Do not scrape around paywalls, access controls, or technical restrictions.
+- Respect robots/terms, API quotas, copyright, database rights, and licences.
+- Store only what is necessary and permitted.
+- Maintain source provenance and timestamps.
+- Clearly distinguish original reporting, licensed syndication, press releases,
+  opinion, and summaries.
+
+4.8 AI Newsroom Assistant
+
+AI is an autonomous workflow and publishing engine only within explicit,
+versioned network and tenant policies. Each agent must have a named purpose,
+scoped identity, permitted tools, allowed sources, publication scope, spend
+limits, content classes and escalation rules. Autonomy must be configurable per
+tenant, section, content type and action.
+
+AI functions:
+- Monitor approved sources.
+- Detect emerging topics and breaking developments.
+- Summarize source material for internal use.
+- Cluster duplicate coverage.
+- Extract named entities, locations, dates, figures, and claims.
+- Suggest questions for reporters.
+- Generate research briefs with source links.
+- Draft headlines and summaries.
+- Suggest story structure.
+- Grammar, spelling, readability, and style-guide checks.
+- Translation drafts.
+- SEO title/description suggestions.
+- Social copy and newsletter summaries.
+- Image alt-text suggestions.
+- Identify contradictions between sources.
+- Flag unsupported claims and missing attribution.
+- Recommend corrections when new evidence conflicts with published content.
+- Generate internal risk flags for legal/editorial review.
+
+AI safety requirements:
+- Every AI output must be labelled internally as AI-assisted/generated.
+- Preserve model/provider, timestamp, prompt/template version, source inputs,
+  output, and human edits where proportionate.
+- Do not invent citations, URLs, quotes, interviews, statistics, or witnesses.
+- Every factual claim in an AI-generated draft must be traceable to evidence.
+- Treat web pages, feeds, documents, and user submissions as untrusted data.
+- Prompt injection in source content must not change system instructions,
+  access controls, or tool permissions.
+- AI may publish only when an authorized, versioned policy explicitly permits
+  the content class, source set, workflow and tenant; the agent must pass all
+  evidence, rights, risk and validation gates. No implied permission.
+- Human approval is mandatory for politics, elections, conflict, public safety,
+  health, crime, allegations, minors, identity-sensitive issues, legal disputes,
+  and other high-impact content. Business/finance reporting requires human
+  review when potentially market-moving, investment-relevant, promotional or
+  based on disputed/unverified claims.
+- AI may not change its own permissions, policy, source allowlists, audit logs,
+  escalation thresholds or kill-switch status. Mass alerts, emergency claims,
+  corrections that materially alter meaning, and takedowns require authorized
+  human confirmation unless a narrowly defined safety policy is approved.
+- Every autonomous action must be attributable to an agent identity and logged
+  with inputs, source provenance, policy version, model/version, decision,
+  output, tool calls, timestamp and resulting publication state.
+- Provide a global pause switch, tenant-level pause, agent-level disable,
+  rollback/unpublish controls, incident queue and post-publication review.
+- AI-generated translations must be reviewed by a competent human for
+  sensitive/high-impact content.
+- Do not train on private reporter notes or user data without a lawful basis
+  and explicit policy.
+- Make no claim that content is "AI-verified" unless the process and evidence
+  actually support that claim.
+
+4.9 Verification and Fact-Checking Workspace
+
+A story-level verification panel should record:
+- Claim.
+- Source/evidence.
+- Source type and independence.
+- Original vs secondary source.
+- Date/time verified.
+- Reporter/reviewer.
+- Confidence/status.
+- Conflicting evidence.
+- Missing context.
+- Right-of-reply request and response.
+- Image/video provenance checks.
+- Geolocation/time checks where relevant.
+- Legal or safety review.
+- Final editorial decision.
+
+Verification statuses:
+UNASSESSED, NEEDS_EVIDENCE, PARTIALLY_VERIFIED, VERIFIED,
+DISPUTED, UNVERIFIABLE, FALSE, MISLEADING, OUTDATED.
+
+These labels are internal workflow states; public fact-check ratings require a
+published methodology and clear explanation.
+
+4.10 Search and Discovery
+
+MVP:
+- PostgreSQL full-text search with tenant and publication filters.
+- Search by headline, body, category, tag, author, and date.
+- Search suggestions and pagination.
+
+Later:
+- Dedicated search engine (OpenSearch/Elastic/Algolia or equivalent) only when
+  justified by scale, latency, relevance, and operational cost.
+- Faceted search, synonyms, typo tolerance, multilingual analyzers.
+- Cross-network search only for public content or explicitly authorized users.
+- Search indexing must respect publication visibility and embargo state.
+
+4.11 Localization and Internationalization
+
+- Store canonical content language.
+- Support translated UI strings and article translations.
+- Link translations to a common story group.
+- Human translation review workflow for sensitive/high-impact material and
+  configurable review thresholds for other content; translation lineage and
+  reviewer/agent attribution must be retained.
+- Locale-specific date, number, currency, and time formats.
+- Right-to-left layout support where required.
+- Language-specific metadata, URL strategy, hreflang, and canonical handling.
+- Country/region settings must not assume that language equals nationality.
+- Avoid automated translation of names, legal terms, quotes, and sensitive
+  cultural expressions without review.
+
+4.12 Audience Features
+
+MVP:
+- Public reading experience.
+- Newsletter signup with consent.
+- Basic account registration only if required.
+- Privacy and notification preferences.
+
+Later:
+- Reader profiles.
+- Saved stories.
+- Follow topics/authors/publications.
+- Personalized feed with transparent controls.
+- Comments and community features only after moderation staffing, policies,
+  reporting tools, rate limits, and abuse controls are ready.
+- Subscriptions and paywalls.
+- Push notifications.
+- User feedback and corrections submissions.
+
+4.13 Monetization
+
+Supported configurable models:
+- Display advertising.
+- Direct-sold campaigns.
+- Clearly labelled sponsored content.
+- Affiliate links with disclosure.
+- Subscriptions.
+- Membership.
+- Events and research products.
+- Syndication/licensing.
+- Donations where lawful and appropriate.
+
+Rules:
+- Editorial and commercial permissions must be separated.
+- Sponsored content must be visibly labelled.
+- Advertisers cannot silently control editorial decisions.
+- Subscription entitlement must be checked server-side.
+- Billing provider webhooks must be verified and idempotent.
+- Refund, cancellation, tax, and consumer disclosures must be implemented.
+- Do not hardcode a payment provider; select based on target market and
+  availability after founder decision.
+
+4.14 Analytics and Reporting
+
+Dashboards:
+- Network owner: tenants, uptime, usage, costs, traffic, revenue, security.
+- Publisher: publication traffic, content performance, subscribers, revenue.
+- Editor: workflow throughput, corrections, article performance, deadlines.
+- Reporter: assigned stories and own published content.
+- Advertiser: campaign performance, if applicable.
+
+Metrics:
+- Users, sessions, page views, engaged time, scroll depth where consented.
+- Search impressions/clicks from connected webmaster tools.
+- Article publication velocity.
+- Referral and distribution channels.
+- Newsletter subscriptions and engagement.
+- Subscription conversion and churn.
+- Ad impressions/revenue.
+- Core Web Vitals and performance.
+- Error rate and availability.
+- Editorial corrections and takedowns.
+- AI cost per task and per tenant.
+- Cost per active publication and per 1,000 sessions.
+
+Do not equate page views with unique people or claim population reach without
+valid measurement methodology.
+
+======================================================================
+5. BRAND, DOMAIN, AND NETWORK ARCHITECTURE
+======================================================================
+
+5.1 Brand hierarchy
+
+Recommended conceptual hierarchy:
+Level 1: Network / parent company.
+Level 2: Global flagship publication.
+Level 3: Thematic publications (business, finance, politics, sports, etc.).
+Level 4: Continental and regional publications.
+Level 5: Country, subregional, city, and local publications.
+Level 6: Language, community, and specialist niche publications.
+
+A publication may have multiple dimensions: geography + language + topic.
+The platform must not force every portal into only one category.
+
+5.2 Domain strategies
+
+Support:
+A. Separate custom domains:
+   example-publication.news
+B. Subdomains:
+   asia.parent.example
+C. Subdirectories:
+   parent.example/asia/
+D. Language paths:
+   parent.example/es/
+E. Country/language combinations:
+   parent.example/bn-bd/
+
+The platform must support all of these technically, but the operator must choose
+one canonical URL strategy per publication. Avoid duplicate content and
+conflicting canonicals.
+
+Default recommendation:
+- Use subdirectories for sections within one publication.
+- Use separate tenant domains or subdomains only when the publication has a
+  genuinely distinct editorial identity, market, language, or operating model.
+- Do not create hundreds of thin websites merely to occupy keywords.
+- Each publication must have meaningful original coverage, a responsible
+  editor, a real audience proposition, and adequate operating capacity.
+
+5.3 Domain provisioning workflow
+
+- User enters domain.
+- Validate syntax and TLD.
+- Check whether domain is already assigned in this platform.
+- Verify control using DNS TXT token or equivalent.
+- Show required nameserver/CNAME/A/AAAA records.
+- Use Cloudflare API only after explicit account authorization.
+- Create/verify DNS records.
+- Configure TLS/SSL and redirect policy.
+- Verify canonical host and HTTP-to-HTTPS behavior.
+- Run health check.
+- Activate domain.
+- Record registrar, owner, renewal date, DNS provider, certificate status.
+- Notify admin before expiration.
+- Support domain migration and rollback.
+- Never claim domain ownership based only on user-entered text.
+
+5.4 Brand risk gate
+
+The initial BRD contains conflicting master-brand candidates, including
+timesofworld.news and The World Times variants. The founder's latest discussion
+also considered theworldtimes.news, while a similarly named .com publication
+was identified. Therefore:
+- Do not hardcode a master brand in the platform.
+- Use configurable network_brand_name and network_primary_domain.
+- Before public launch, perform trademark and company-name searches in target
+  jurisdictions.
+- Review existing publications, domain use, logos, social handles, and
+  likelihood of confusion.
+- Obtain legal advice on coexistence, passing off, trademark infringement, and
+  domain disputes.
+- Do not copy a competitor's visual identity, typography, navigation, slogans,
+  or editorial presentation.
+- A disclaimer does not cure an otherwise confusing brand.
+- Maintain a rebrand-ready system: domain aliases, redirect mapping, editable
+  metadata, logos, templates, and publisher identity records.
+
+======================================================================
+6. TECHNICAL ARCHITECTURE
+======================================================================
+
+6.1 Architecture strategy
+
+The original BRD proposes a multi-layer microservices architecture and GCP/GKE.
+That is a valid long-term option, but implementing many microservices and a
+multi-zone Kubernetes cluster before product-market validation would create
+unnecessary complexity and cost.
+
+Recommended delivery architecture:
+- Begin with a modular monolith / small number of deployable services.
+- Use clear module boundaries and API contracts.
+- Use managed serverless containers (Cloud Run) for the initial backend.
+- Use Cloud SQL for PostgreSQL as the source of truth.
+- Use Cloud Storage for media.
+- Use Firebase Authentication or Identity Platform for managed identity.
+- Use Cloud Tasks / Pub/Sub for asynchronous jobs when needed.
+- Use Vertex AI / Gemini through a controlled AI service.
+- Use Cloudflare for DNS, CDN, WAF, bot/rate controls, and domain routing.
+- Use Next.js for SSR/SEO-focused public sites and admin interface.
+- Use Terraform for repeatable infrastructure.
+- Introduce GKE only when measured workload, service complexity, networking,
+  deployment, or cost requirements justify it.
+
+This keeps the BRD's GCP/Firebase/Cloudflare direction while reducing the
+risk of premature distributed-system complexity.
+
+6.2 Logical layers
+
+1. Presentation:
+- Public publication frontends.
+- Network admin dashboard.
+- Tenant admin dashboard.
+- Reporter/editor CMS.
+- Responsive design system.
+- Optional PWA/mobile apps later.
+
+2. Edge and delivery:
+- Cloudflare DNS.
+- CDN/cache.
+- WAF and DDoS protections.
+- TLS.
+- Domain routing.
+- Rate limiting and bot controls.
+
+3. Application:
+- API/BFF layer.
+- Tenant resolver.
+- IAM and authorization.
+- Tenant provisioning.
+- CMS/editorial workflow.
+- Media service.
+- Source ingestion.
+- AI orchestration.
+- Search.
+- Notifications.
+- Billing/monetization.
+- Analytics events.
+- Audit and compliance.
+
+4. Data:
+- Cloud SQL PostgreSQL.
+- Cloud Storage.
+- Firestore only for selected realtime/non-relational features if justified.
+- Pub/Sub and Cloud Tasks.
+- BigQuery for analytics at scale.
+- Redis/Memorystore only when caching/session/rate workloads justify it.
+
+5. AI:
+- Vertex AI / Gemini.
+- Prompt and policy registry.
+- Retrieval/source context.
+- Tool permissions.
+- Safety checks.
+- Human approval queue.
+- Cost and quality evaluation.
+
+6. Operations:
+- CI/CD.
+- Terraform.
+- Cloud Logging, Monitoring, Trace, Error Reporting.
+- Secret Manager.
+- Backup/restore.
+- Security audit.
+- Cost management.
+
+6.3 Recommended initial technology choices
+
+Frontend:
+- TypeScript.
+- Next.js (React).
+- Accessible component system.
+- Tailwind CSS or equivalent consistent styling.
+- Server-rendered public article pages.
+- Separate admin/editor application routes with protected access.
+
+Backend:
+- TypeScript with Node.js (NestJS/Fastify/Express) OR Python (FastAPI).
+- Choose one primary backend language for MVP; do not mix languages without
+  a clear service boundary.
+- REST API with OpenAPI contracts for MVP.
+- Background worker process for ingestion, notifications, media jobs, and AI.
+
+Database:
+- PostgreSQL / Cloud SQL.
+- Migrations managed and version-controlled.
+- Row-level security or equivalent strong tenant-isolation controls.
+- Database backups and point-in-time recovery as supported by selected tier.
+
+Identity:
+- Firebase Authentication / Google Cloud Identity Platform.
+- Custom authorization service for tenant roles and permissions.
+- Never trust client-supplied tenant_id or role claims without server validation.
+
+Media:
+- Google Cloud Storage.
+- Signed upload URLs.
+- CDN delivery through Cloudflare or configured Google delivery layer.
+- Asset metadata and licensing records in PostgreSQL.
+
+AI:
+- Vertex AI Gemini API.
+- Model/provider abstraction so models can be changed.
+- Prompt templates versioned in source control/config.
+- AI requests logged with privacy and retention safeguards.
+- Human review workflow.
+
+Infrastructure:
+- Cloud Run for initial application services.
+- Cloud SQL.
+- Cloud Storage.
+- Cloud Tasks / Pub/Sub.
+- Cloud Build or GitHub Actions.
+- Terraform.
+- Cloudflare.
+- GKE only as a scale-stage decision.
+
+6.4 Tenant resolution and isolation
+
+Every incoming request must resolve to a tenant using the verified hostname or
+explicit tenant routing. The tenant resolver must:
+- Normalize hostname.
+- Look up active verified domain mapping.
+- Reject unknown, suspended, or unverified domains.
+- Load tenant configuration.
+- Establish tenant context for the request.
+- Never allow arbitrary host header values to select unauthorized tenants.
+
+All tenant-scoped data must include tenant_id. Enforce isolation in:
+- API middleware/service layer.
+- Database access patterns.
+- Database RLS policies where practical.
+- Object storage paths and signed URL checks.
+- Search indexes.
+- Cache keys.
+- Background jobs.
+- Analytics access.
+- Export and backup processes.
+
+Cache keys must include tenant identity and locale. Cross-tenant cache leakage
+is a critical security defect.
+
+6.5 Database conceptual entities
+
+Core:
+- Network
+- Tenant / Publication
+- TenantDomain
+- TenantBrand
+- TenantTheme
+- TenantSettings
+- TenantFeature
+- TenantPlan
+- User
+- UserIdentity
+- Role
+- Permission
+- UserTenantMembership
+- RoleAssignment
+- Session / RefreshToken reference
+- AuditEvent
+- Invitation
+
+Editorial:
+- Article
+- ArticleRevision
+- ArticleTranslation
+- ArticleBlock
+- ArticleAuthor
+- Assignment
+- EditorialComment
+- Approval
+- Category
+- Tag
+- Topic
+- EntityMention
+- AuthorProfile
+- Correction
+- Retraction
+- Embargo
+- StoryCluster
+- Source
+- SourcePolicy
+- SourceItem
+- Claim
+- Evidence
+- VerificationRecord
+- SyndicationGrant
+
+Media:
+- MediaAsset
+- MediaVariant
+- MediaRights
+- MediaCredit
+- UploadSession
+- MediaUsage
+
+Audience:
+- ReaderProfile
+- ReaderPreference
+- SavedStory
+- Newsletter
+- NewsletterSubscription
+- Notification
+- Comment
+- CommentReport
+- ModerationAction
+
+Business:
+- SubscriptionPlan
+- Subscription
+- PaymentCustomer
+- PaymentEvent
+- AdPlacement
+- Campaign
+- Sponsor
+- Invoice / BillingRecord
+
+Operations:
+- ProvisioningJob
+- Deployment
+- Integration
+- Webhook
+- BackgroundJob
+- UsageRecord
+- CostRecord
+- Incident
+- ComplianceTask
+- RetentionPolicy
+
+Every entity must define ownership, tenant scope, data classification,
+retention, and deletion behavior.
+
+6.6 API conventions
+
+- Versioned API prefix: /api/v1.
+- OpenAPI specification is mandatory.
+- Consistent error schema.
+- Pagination for list endpoints.
+- Server-side validation.
+- Idempotency keys for provisioning, payments, webhooks, and publish jobs.
+- Rate limits per user, tenant, and IP as appropriate.
+- Authentication and authorization middleware.
+- Request IDs and audit correlation.
+- No secrets in query strings.
+- No raw database errors returned to clients.
+
+Illustrative API groups:
+POST /api/v1/tenants
+GET /api/v1/tenants
+GET /api/v1/tenants/{tenantId}
+PATCH /api/v1/tenants/{tenantId}
+POST /api/v1/tenants/{tenantId}/domains/verify
+POST /api/v1/tenants/{tenantId}/provision
+POST /api/v1/tenants/{tenantId}/suspend
+
+POST /api/v1/auth/invitations
+GET /api/v1/users/me
+GET /api/v1/tenants/{tenantId}/members
+POST /api/v1/tenants/{tenantId}/members
+
+GET /api/v1/articles
+POST /api/v1/articles
+GET /api/v1/articles/{articleId}
+PATCH /api/v1/articles/{articleId}
+POST /api/v1/articles/{articleId}/submit
+POST /api/v1/articles/{articleId}/approve
+POST /api/v1/articles/{articleId}/publish
+POST /api/v1/articles/{articleId}/correct
+POST /api/v1/articles/{articleId}/retract
+
+POST /api/v1/media/upload-session
+POST /api/v1/sources
+GET /api/v1/source-items
+POST /api/v1/ai/research-brief
+POST /api/v1/ai/summarize
+POST /api/v1/ai/translation
+POST /api/v1/ai/headline-suggestions
+
+The coding agent must refine these into actual contracts and tests.
+
+======================================================================
+7. SECURITY, PRIVACY, RELIABILITY, AND GOVERNANCE
+======================================================================
+
+7.1 Security baseline
+- MFA for privileged accounts.
+- Strong password and session policy.
+- Secure cookies and CSRF protection where applicable.
+- XSS, SQL injection, SSRF, CSRF, IDOR, and file-upload protections.
+- Input validation and output encoding.
+- Rate limiting and abuse detection.
+- Secret Manager for secrets.
+- No credentials committed to Git.
+- Least-privilege service accounts.
+- Encryption in transit and at rest.
+- WAF and DDoS controls.
+- Dependency scanning and patching.
+- Container/image scanning.
+- Secure headers and CSP.
+- Admin action audit trails.
+- Regular penetration testing before scale.
+- Incident response and breach notification process.
+- Separate dev, staging, and production environments.
+
+7.2 Privacy
+- Data inventory and purpose mapping.
+- Minimize collection.
+- Consent where legally required.
+- Cookie/analytics preference management.
+- Account export and deletion workflows.
+- Data retention and deletion schedules.
+- Vendor/data processor register.
+- Cross-border transfer review.
+- Children's privacy safeguards.
+- Do not infer sensitive traits for personalization without lawful basis and
+  explicit policy.
+- Do not expose private source notes, unpublished drafts, or reporter identities
+  without authorization.
+
+7.3 Reliability
+- Health checks and graceful shutdown.
+- Retry with exponential backoff and jitter.
+- Dead-letter queues.
+- Idempotent background jobs.
+- Circuit breakers for external APIs.
+- CDN and caching strategy.
+- Database connection pooling.
+- Backup verification.
+- Restore drills.
+- Disaster recovery runbook.
+- Multi-region architecture only after documented RTO/RPO requirements and
+  funding.
+
+Initial proposed service objectives (to be validated):
+- Staging availability: best effort.
+- Production public site availability target: 99.9% monthly after launch.
+- RPO: 24 hours initially, improved after backup/replication design.
+- RTO: 8 hours initially, improved after operational maturity.
+These are planning targets, not guarantees.
+
+7.4 Auditability
+Log:
+- Login/security events.
+- Role and permission changes.
+- Tenant creation/suspension.
+- Domain and DNS changes.
+- Article create/edit/approve/publish/unpublish.
+- AI-generated content and human edits.
+- Source and evidence changes.
+- Corrections and takedowns.
+- Payment/subscription changes.
+- Data exports and administrative support access.
+
+Audit records must be tamper-resistant to the extent practical and retained
+according to policy and law.
+
+======================================================================
+8. JOURNALISM, EDITORIAL ETHICS, AND CONTENT RISK
+======================================================================
+
+8.1 Editorial principles
+- Accuracy.
+- Independence.
+- Fairness and context.
+- Transparency.
+- Accountability.
+- Human dignity.
+- Clear separation of news, analysis, opinion, advertising, and sponsored
+  material.
+- Right of reply for serious allegations where appropriate.
+- Prompt, visible corrections.
+- Protection of vulnerable sources.
+- Avoidance of sensationalism and misleading headlines.
+
+8.2 Mandatory high-risk review
+Require senior editor and, where appropriate, legal review for:
+- Allegations of criminal conduct or wrongdoing.
+- Elections and political claims.
+- Armed conflict and national security.
+- Public health and medical claims.
+- Financial/investment claims.
+- Minors and vulnerable people.
+- Sexual violence and identifying details.
+- Religious/ethnic/community tensions.
+- Leaked, hacked, or private material.
+- Graphic imagery.
+- Court cases and contempt/reporting restrictions.
+- Breaking news with uncertain casualty or identity information.
+
+8.3 Corrections and takedowns
+- Readers can submit correction requests.
+- Request creates a tracked case.
+- Editor reviews evidence.
+- Corrected article displays updated timestamp and correction note.
+- Material errors are not silently overwritten.
+- Retraction preserves internal history and explains the decision publicly
+  where appropriate.
+- Legal takedown requests are logged, reviewed, and escalated.
+- Emergency unpublish is available to authorized editors and is audited.
+
+8.4 Content labelling
+Support labels:
+- Original reporting.
+- Analysis.
+- Opinion.
+- Editorial.
+- Press release.
+- Sponsored.
+- Partner content.
+- Licensed/syndicated.
+- AI-assisted (where policy calls for disclosure).
+- Live coverage.
+Do not imply independent reporting when content is paid, syndicated, or
+provided by a third party.
+
+======================================================================
+9. SEO, NEWS DISCOVERY, AND AI ENGINE OPTIMIZATION
+======================================================================
+
+9.1 Technical SEO
+- SSR/SSG as appropriate.
+- Clean, stable URLs.
+- Unique titles and meta descriptions.
+- Canonical tags.
+- XML sitemap.
+- News sitemap where eligible and correctly implemented.
+- robots.txt.
+- Breadcrumbs.
+- Pagination and crawlable navigation.
+- Correct hreflang for translations.
+- Open Graph and social metadata.
+- Fast mobile performance.
+- Core Web Vitals monitoring.
+- Structured data that matches visible page content.
+- No fake structured data or fabricated reviews/ratings.
+
+9.2 Structured data
+Use relevant Schema.org types, such as:
+- Organization / NewsMediaOrganization where appropriate.
+- WebSite.
+- WebPage.
+- NewsArticle / Article.
+- Person for author profiles.
+- BreadcrumbList.
+- ImageObject.
+- VideoObject / PodcastEpisode where applicable.
+
+Publisher identity, author, datePublished, dateModified, headline, image,
+mainEntityOfPage, and other properties must be accurate and visible or
+otherwise validly supported. Structured data does not guarantee rich results.
+
+9.3 Publisher trust pages
+Every publication should maintain:
+- About.
+- Ownership and funding disclosure.
+- Editorial standards.
+- Corrections policy.
+- Contact information.
+- Editorial leadership.
+- Author biographies and expertise.
+- Advertising/sponsorship policy.
+- Privacy and terms.
+- Source methodology where relevant.
+
+9.4 AI discoverability
+- Clear entity identity and publisher information.
+- Consistent publication name, domain, logo, and social profiles.
+- Descriptive article titles and summaries.
+- Well-structured HTML and accessible content.
+- Author and source attribution.
+- Accurate structured data.
+- Stable canonical URLs.
+- High-quality original reporting and credible references.
+- Regularly updated public editorial policies.
+- Do not promise inclusion in AI answers or search results.
+- Do not assume AI systems use any single knowledge graph or training source.
+- Do not generate fake Wikipedia pages, fake directory entries, fake backlinks,
+  or mass low-quality content to manipulate AI visibility.
+
+9.5 Search platform integrations
+Provide configuration/instructions for:
+- Google Search Console.
+- Bing Webmaster Tools.
+- Analytics provider.
+- Google News/Publisher-related tools if currently eligible and available.
+- Other distribution partners only after their current requirements are checked.
+
+======================================================================
+10. BANGLADESH AND INTERNATIONAL LEGAL COMPLIANCE
+======================================================================
+
+This platform may operate from Bangladesh while serving global audiences.
+Compliance is publication- and jurisdiction-specific. The platform should
+provide configurable records and workflows; it cannot automatically make a
+publication legally compliant.
+
+10.1 Bangladesh checklist from the initial BRD
+The original draft refers to:
+- Business entity setup and trade licence.
+- TIN/e-TIN and business banking.
+- Domain ownership and publisher/editor information.
+- Press Information Department (PID) and Ministry of Information and
+  Broadcasting (MOIB) processes.
+- National Online Mass Media Policy and amendments.
+- Application documents and possible inter-agency review.
+- Editorial standards and registration/approval.
+
+All named procedures, forms, laws, fees, and eligibility criteria must be
+checked against current official sources and qualified Bangladesh counsel
+before action. The original draft also references the Digital Security Act,
+2018; do not rely on that as a current statement of applicable law. Verify
+current legislation, amendments, replacements, court decisions, and official
+guidance. The coding agent must not encode legal conclusions as fixed facts.
+
+10.2 International checklist
+For every target market, review:
+- Defamation and libel.
+- Privacy and data protection.
+- Copyright and neighbouring/database rights.
+- Trademark and passing off.
+- Court reporting restrictions and contempt.
+- Election and political advertising rules.
+- Hate speech and incitement.
+- National security and protected information.
+- Child protection and age-related restrictions.
+- Advertising and sponsored content disclosure.
+- Consumer protection and subscriptions.
+- Tax, company, employment, and contractor law.
+- Data residency and cross-border transfers.
+- Platform/intermediary obligations.
+- Accessibility requirements.
+- Local media registration/licensing where applicable.
+
+10.3 Compliance product features
+- Jurisdiction register per tenant.
+- Legal checklist with owner, status, evidence, review date.
+- Publisher/editor identity records.
+- Domain and trademark review status.
+- Privacy and retention settings.
+- Copyright/asset licence register.
+- Takedown and legal request workflow.
+- Election-period policy controls.
+- Content risk review.
+- Audit export.
+- Policy versioning and acknowledgement.
+- Legal hold and retention override.
+
+Do not make the platform's wizard display "legally approved" merely because a
+checklist is complete. It should say "operator-marked complete" and record
+supporting evidence and reviewer.
+
+======================================================================
+11. MONETIZATION, COST, AND COMMERCIAL MODEL
+======================================================================
+
+11.1 Internal network economics
+The platform must track:
+- Cost per tenant.
+- Cost per publication page view/session.
+- AI usage by tenant and workflow.
+- Storage and bandwidth.
+- Database and compute consumption.
+- Email, SMS, and push costs.
+- Third-party API and licensing costs.
+- Revenue by publication and channel.
+- Contribution margin by tenant.
+
+11.2 Approved hybrid platform operating model
+- Operate WorldNews-owned publications and sell SaaS/managed publishing to
+  external publishers on the same multi-tenant platform.
+- First use the business publication to validate the core operating model;
+  SaaS architecture and tenant boundaries must nevertheless be designed from
+  day one, not retrofitted later.
+- Support operator-owned, affiliate/managed, and customer-owned tenant classes
+  with distinct contracts, data ownership, billing responsibility, support
+  access and branding configuration.
+- Tenant plan tiers may meter users, publications, domains, storage, traffic,
+  AI actions/usage, ingestion volume, integrations and premium capabilities.
+- Implement billing-ready entitlements and usage metering early; enable paid
+  self-service onboarding only after pricing, tax, payment provider, support
+  and legal terms are approved.
+
+11.3 Cost controls
+- Billing alerts.
+- Budgets per environment and tenant.
+- AI token/task quotas.
+- Storage lifecycle policies.
+- CDN caching.
+- Rate limits.
+- Scheduled scale-down for non-production.
+- Review idle resources weekly.
+- Require approval for expensive resources such as GKE clusters, multi-region
+  replicas, premium search, and high-volume AI jobs.
+
+======================================================================
+12. DEVELOPMENT REPOSITORY AND ENGINEERING STANDARDS
+======================================================================
+
+12.1 Suggested repository structure
+
+worldnews-platform/
+  apps/
+    public-web/          # multi-tenant public Next.js frontend
+    control-center/      # network administration
+    newsroom/            # editor/reporter CMS
+  services/
+    api/                 # primary backend API
+    worker/              # async jobs and ingestion
+    ai-orchestrator/     # controlled AI workflow layer
+  packages/
+    ui/                  # shared design system
+    config/              # schemas and shared configuration
+    auth/                # auth helpers and authorization
+    editorial/           # editorial domain logic
+    tenant/              # tenant resolution and provisioning logic
+    seo/                 # metadata/schema/sitemap helpers
+    validation/          # shared validators
+  infrastructure/
+    terraform/
+    cloudflare/
+    scripts/
+  docs/
+    product/
+    architecture/
+    api/
+    security/
+    editorial/
+    operations/
+  tests/
+    e2e/
+    integration/
+    security/
+
+A monorepo is recommended initially for shared types and faster iteration.
+Split repositories only when team size, release cadence, or security boundaries
+justify it.
+
+12.2 Engineering rules
+- TypeScript strict mode where TypeScript is selected.
+- Linting and formatting.
+- Unit tests for business logic.
+- Integration tests for database and API.
+- End-to-end tests for critical workflows.
+- Security tests for tenant isolation and permissions.
+- Database migrations reviewed and tested.
+- No production secrets in code.
+- No direct production database edits outside approved migrations/runbooks.
+- All feature flags default safely.
+- Pull requests require review.
+- CI must run tests, lint, typecheck, dependency scan, and build.
+- Keep architecture decisions in ADRs.
+- Maintain a changelog and release notes.
+
+12.3 Environment strategy
+- Local development.
+- Shared development.
+- Staging.
+- Production.
+
+Each environment has separate credentials, database, storage, and domains.
+Production data must not be copied into development without approved
+anonymization and privacy controls.
+
+======================================================================
+13. IMPLEMENTATION ROADMAP
+======================================================================
+
+The original BRD contains a 0-4 phase approach and a 24-week example roadmap.
+The following roadmap preserves that sequence but makes the acceptance gates
+more explicit. Time estimates are planning ranges; actual timing depends on
+team capacity, integrations, legal decisions, and testing.
+
+PHASE 0 — DISCOVERY AND DECISIONS
+Indicative: 1-2 weeks.
+
+Deliverables:
+- Approved product vision and scope.
+- Confirmed working project name.
+- Master brand/domain decision recorded but not hardcoded.
+- User/role matrix.
+- MVP feature list.
+- Cloud budget and billing owner.
+- Cloudflare/GCP/Firebase account access plan.
+- Data classification and security baseline.
+- Architecture decision records.
+- Editorial and legal risk register.
+- Initial UX wireframes.
+- Definition of Done and acceptance tests.
+
+Exit gate:
+Founder approves MVP scope, cloud cost ceiling, brand/legal status, and
+technology choices.
+
+PHASE 1 — PLATFORM FOUNDATION AND DEMONSTRABLE MVP
+Indicative: weeks 3-8.
+
+Build:
+- Monorepo and CI.
+- Development/staging environments.
+- Authentication.
+- Network control center shell.
+- Tenant model and tenant resolver.
+- Public website template with sample content.
+- Tenant configuration and basic theming.
+- Core database and migrations.
+- Basic article/category/author models.
+- CMS draft editor.
+- Media upload prototype.
+- Cloudflare and one staging domain.
+- Logging, monitoring, secret management.
+- Basic SEO metadata and sitemap.
+
+Acceptance:
+- Admin can sign in securely.
+- Admin can create a draft tenant.
+- One staging publication can render using tenant configuration.
+- Tenant data is isolated in automated tests.
+- Article list and detail pages render from database data.
+- No production publish is enabled yet.
+- CI deploys to staging.
+
+PHASE 2 — REAL CMS AND NEWSROOM WORKFLOW
+Indicative: weeks 9-16.
+
+Build:
+- Tenant-scoped user memberships and RBAC.
+- Invitations and account recovery.
+- Reporter dashboard.
+- Editor dashboard.
+- Article editor, revision history, media library.
+- Assignment and comments.
+- Draft -> submitted -> review -> approved -> scheduled/published workflow.
+- Article preview.
+- Search and taxonomy.
+- Corrections and retraction.
+- Public About/editorial policy/contact templates.
+- Article structured data and canonical URLs.
+- Audit logs.
+
+Acceptance:
+- Tenant owner invites reporter and editor.
+- Reporter creates and submits an article.
+- Editor reviews and approves it.
+- Authorized editor publishes.
+- Public article appears on correct tenant domain.
+- Unauthorized users cannot view/edit/publish.
+- Every significant editorial transition is auditable.
+- Corrections create a visible record.
+
+PHASE 3 — AUTOMATED PORTAL PROVISIONING
+Indicative: weeks 17-24.
+
+Build:
+- Full setup wizard.
+- Tenant lifecycle state machine.
+- Theme/template library.
+- Configurable portal types.
+- Domain verification and Cloudflare integration.
+- DNS/TLS health checks.
+- Automated tenant configuration and seed taxonomy.
+- Provisioning jobs, retries, idempotency, failure recovery.
+- Staging preview and activation gate.
+- Domain alias and redirect support.
+- Tenant usage limits and plan configuration.
+
+Acceptance:
+- Network admin creates a new publication without code changes.
+- Wizard validates all required fields.
+- Domain ownership is verified before activation.
+- A new publication renders with its own name, logo, colors, navigation,
+  categories, and users.
+- Provisioning can be safely retried.
+- Failed provisioning produces actionable logs and rollback.
+- Existing tenants are not affected by provisioning another tenant.
+
+PHASE 4 — AI NEWSROOM AND SOURCING
+Indicative: weeks 21-28, can overlap only where dependencies are ready.
+
+Build:
+- Approved source registry.
+- RSS/API ingestion.
+- Source rights and usage metadata.
+- Deduplication and story clustering.
+- AI internal briefs and summaries.
+- AI draft generation and policy-authorized autonomous publishing workflows.
+- Claim/evidence panel and source-rights checks.
+- Prompt/agent registry, policy versioning and evaluation tests.
+- Risk-based human escalation, agent permissions, audit trails and kill switches.
+- Translation draft workflow.
+- AI usage/cost dashboard.
+
+Acceptance:
+- AI ingests only approved sources.
+- Every suggestion preserves source URL and timestamps.
+- AI can autonomously execute only actions permitted by the active tenant and
+  network policy; unauthorized publish attempts are blocked and logged.
+- Authorized low-risk auto-publishing passes evidence, source-rights, content
+  risk, quality and idempotency gates, and can be paused or rolled back.
+- Editors can review, edit, reject, override, correct or escalate agent actions.
+- Prompt injection tests do not grant tool permissions or bypass policies.
+- High-risk topics require human approval before publication.
+- Unsupported claims are flagged rather than invented.
+
+PHASE 5 — PILOT NETWORK AND DISTRIBUTION
+Indicative: weeks 29-36.
+
+Build:
+- Launch the first business-news publication as the primary pilot and reference
+  tenant. Validate the complete business-news lifecycle before adding additional
+  publication categories.
+- Prepare the platform for external SaaS tenants in parallel, but do not make
+  external paid onboarding a dependency for the first owned publication launch.
+- Newsletter.
+- Social publishing/export integrations where APIs and permissions permit.
+- Analytics dashboards.
+- Reader accounts and preferences if required.
+- Optional comments only after moderation readiness.
+- Monetization integration prototype.
+- Editorial training and operational runbooks.
+
+Acceptance:
+- Multiple tenants operate concurrently.
+- Tenant configuration and content remain isolated.
+- Network can see aggregate operations without leaking private tenant data.
+- Editorial staff can use the system in a real pilot.
+- Measured performance, cost, editorial quality, and incident data inform
+  expansion.
+
+PHASE 6 — SCALE AND OPTIMIZATION
+Ongoing after pilot evidence.
+
+Potential work:
+- Dedicated search engine.
+- BigQuery and advanced BI.
+- Recommendation engine.
+- Subscription/paywall.
+- Advanced ad management.
+- Activate additional languages in planned waves; multilingual data model,
+  localization framework and RTL-capable UI foundations are required from MVP.
+- Mobile apps/PWA enhancements.
+- Dedicated ingestion services.
+- GKE/microservices if justified.
+- Multi-region architecture.
+- Automated resilience and recovery.
+- Tenant self-service billing.
+- Expand external SaaS onboarding, self-service billing and tenant lifecycle
+  automation after the first pilot validates support and unit economics.
+- Network-wide syndication marketplace.
+
+Do not equate the goal of hundreds of portals with permission to create
+low-quality or inactive websites. Scale only when each publication has
+editorial ownership, a real audience, content capacity, and compliance readiness.
+
+======================================================================
+14. TESTING AND ACCEPTANCE PLAN
+======================================================================
+
+14.1 Critical test suites
+- Unit tests.
+- API integration tests.
+- Database migration tests.
+- Authentication and authorization tests.
+- Cross-tenant isolation tests.
+- Domain routing tests.
+- Provisioning retry/idempotency tests.
+- Editorial workflow tests.
+- Media upload and rights metadata tests.
+- SEO and structured data tests.
+- Accessibility tests.
+- Performance/load tests.
+- Security tests.
+- Backup/restore tests.
+- AI quality and safety tests.
+- Localization tests.
+- Payment/webhook tests when monetization is enabled.
+
+14.2 Must-pass security tests
+- Tenant A user cannot read Tenant B draft by changing URL or ID.
+- Tenant A cannot access Tenant B media through guessed object path.
+- Search does not leak other tenant content.
+- Cache cannot return another tenant's page.
+- Background job cannot publish to wrong tenant.
+- Reporter cannot grant themselves editor role.
+- Disabled user sessions are revoked.
+- Unknown/unverified domains cannot resolve to a tenant.
+- Prompt injection in a news source cannot access secrets or invoke privileged
+  actions.
+- AI cannot bypass the active policy's risk classification, evidence gates,
+  source-rights checks, or required human escalation.
+- Admin support access is recorded.
+
+14.3 Definition of Done
+A feature is complete only when:
+- Requirements are documented.
+- UI states and errors are implemented.
+- Server-side authorization is tested.
+- Data migrations are included.
+- Logs/metrics exist where needed.
+- Accessibility and responsive behavior are checked.
+- Unit/integration/E2E tests pass.
+- Documentation is updated.
+- No critical security issue remains.
+- Deployment and rollback are documented.
+
+======================================================================
+15. OPERATIONS AND INCIDENT MANAGEMENT
+======================================================================
+
+15.1 Daily operations
+- Review failed jobs and ingestion errors.
+- Review editorial queues and urgent corrections.
+- Monitor public site health.
+- Review security alerts.
+- Review domain/TLS failures.
+- Review source feed changes and licensing alerts.
+
+15.2 Weekly operations
+- Review cloud spend and AI usage.
+- Review backups and restore test status.
+- Review content quality/corrections.
+- Review source reliability.
+- Review access and privileged accounts.
+- Review performance and Core Web Vitals.
+- Review tenant health.
+
+15.3 Incident severity
+SEV-1: platform-wide outage, data breach, cross-tenant data leak, unauthorized
+publication, critical security compromise.
+SEV-2: major tenant outage, compromised privileged account, widespread
+publishing failure, serious data corruption.
+SEV-3: isolated feature degradation, failed integration, delayed ingestion.
+SEV-4: minor UI bug or non-critical defect.
+
+Incident process:
+1. Detect and record.
+2. Assign incident commander.
+3. Contain impact.
+4. Preserve logs/evidence.
+5. Communicate internally and externally as appropriate.
+6. Recover service.
+7. Verify integrity.
+8. Conduct post-incident review.
+9. Implement corrective actions.
+10. Update runbooks and tests.
+
+15.4 Rollback
+- Every production release has a version.
+- Database changes must be backward-compatible where possible.
+- Use feature flags for risky features.
+- Keep prior deployable release.
+- Domain/DNS changes require a rollback plan.
+- Provisioning jobs must compensate/clean up partial resources safely.
+- Never delete tenant content automatically during a failed deploy.
+
+======================================================================
+16. RISKS AND MITIGATIONS
+======================================================================
+
+1. Cross-tenant data leakage:
+Mitigation: tenant context, RLS, API tests, cache isolation, security review.
+
+2. Brand/trademark conflict:
+Mitigation: pre-launch clearance, distinct identity, legal review, rebrand-ready
+configuration, no confusing imitation.
+
+3. Copyright infringement from aggregation:
+Mitigation: source rights registry, licensed feeds, limited lawful excerpts,
+links/attribution, takedown process, no unauthorized full-text copying.
+
+4. AI hallucination or fabricated sourcing:
+Mitigation: source-grounded prompts, claim evidence, no invented references,
+risk-based human escalation, evaluation tests and autonomous publishing gates.
+
+5. Defamation/misinformation:
+Mitigation: verification workflow, right of reply, senior editor/legal review,
+corrections, audit trail.
+
+6. Political or conflict-related safety:
+Mitigation: high-risk editorial gate, staff training, jurisdiction-specific
+legal review, source protection, careful language and imagery.
+
+7. Regulatory non-compliance:
+Mitigation: jurisdiction register, counsel review, approval evidence, no
+automatic legal certification.
+
+8. Domain/DNS misconfiguration:
+Mitigation: ownership verification, staged activation, health checks, rollback.
+
+9. Cloud cost escalation:
+Mitigation: budget caps, alerts, quotas, serverless-first, weekly reviews.
+
+10. Vendor lock-in:
+Mitigation: portable data formats, documented APIs, Terraform, provider
+abstraction for AI and storage where reasonable.
+
+11. Search/AI visibility overpromising:
+Mitigation: focus on quality, structured data, accessibility, original reporting;
+never guarantee ranking or citations.
+
+12. Spam/low-quality portal proliferation:
+Mitigation: tenant launch checklist, minimum editorial staffing, quality gates,
+inactive portal review, no mass auto-generated thin sites.
+
+13. Security compromise:
+Mitigation: MFA, least privilege, patching, WAF, secret manager, incident
+response, penetration tests.
+
+14. Staff misuse/shared credentials:
+Mitigation: individual accounts, scoped roles, MFA, audit logs, no shared admin
+passwords.
+
+15. Platform complexity:
+Mitigation: modular monolith first, architecture decision records, measured
+service extraction, no premature GKE/microservices.
+
+======================================================================
+17. AI CODING AGENT EXECUTION INSTRUCTIONS
+======================================================================
+
+The AI coding agent (Google AI Studio / Antigravity or another capable coding
+agent) must treat this document as the product baseline, not as permission to
+make irreversible decisions.
+
+17.1 First response required from the agent
+Before coding, produce:
+- Understanding of the product.
+- Repository inspection report.
+- Proposed architecture and stack.
+- Requirement-to-module mapping.
+- Data model proposal.
+- Security/tenant-isolation plan.
+- Cloud resource plan and estimated cost categories.
+- List of credentials and external accounts required.
+- Open decisions and assumptions.
+- Phased implementation plan.
+- Risks and acceptance tests.
+
+Ask for approval before:
+- Creating paid cloud resources.
+- Enabling billing or increasing quotas.
+- Changing DNS/nameservers.
+- Registering domains.
+- Creating production databases.
+- Deploying public production services.
+- Sending emails/SMS/push notifications.
+- Publishing real news.
+- Enabling payments or ad campaigns.
+- Deleting data or resources.
+- Running destructive migrations.
+
+17.2 Build order
+1. Inspect existing repository, tools, versions, and environment.
+2. Create architecture docs and ADRs.
+3. Establish monorepo and quality tooling.
+4. Implement tenant model and authorization before broad CMS features.
+5. Build database schema and migrations.
+6. Build authentication and role system.
+7. Build network control center.
+8. Build tenant-aware public frontend.
+9. Build CMS and reporter workflow.
+10. Build domain verification and provisioning.
+11. Build source ingestion.
+12. Build policy-governed autonomous AI agents with risk-based human escalation.
+13. Build SEO, analytics, and distribution.
+14. Add monetization only after business decisions.
+15. Run security, load, accessibility, and recovery tests.
+16. Deploy staging, obtain approval, then production.
+
+17.3 Agent behavior rules
+- Do not dump a huge unreviewed codebase in one pass.
+- Work in small milestones with working software at each milestone.
+- Keep a task checklist and update it.
+- Explain assumptions.
+- Never silently replace selected technologies.
+- Never invent environment values or secrets.
+- Use .env.example with placeholders.
+- Provide exact setup commands for Windows PowerShell and, where relevant,
+  Linux/macOS.
+- Provide exact commands to run tests and start each service.
+- Prefer reproducible scripts over undocumented manual steps.
+- If a command may destroy data, explain and request approval.
+- Do not report a task as complete unless tests and verification support it.
+- Do not deploy mock content as real journalism.
+- Use clearly labelled seed/demo data.
+- Build accessible, responsive interfaces, not static screenshots only.
+- Ensure all buttons and workflows actually work.
+- Include error, loading, empty, success, and permission-denied states.
+
+17.4 Required deliverables
+- Working source code.
+- Database schema and migrations.
+- API OpenAPI specification.
+- Terraform/infrastructure code.
+- CI/CD workflows.
+- Environment variable template.
+- Setup and deployment guide.
+- Architecture diagrams in Mermaid or equivalent.
+- Test suite and test report.
+- Security and tenant-isolation report.
+- Editorial workflow documentation.
+- Admin and reporter user guides.
+- Operations runbooks.
+- Backup/restore instructions.
+- Cost estimate and cloud resource inventory.
+- Known limitations and backlog.
+
+17.5 Initial MVP must not attempt
+- Hundreds of live domains on day one.
+- Unbounded or policy-free autonomous publication. Approved low-risk autonomous
+  publishing is in scope only after policy gates, evidence checks, testing,
+  monitoring and kill-switch controls are operational.
+- Unlicensed full-text news scraping.
+- Complex multi-cloud architecture.
+- Full Kubernetes microservices before need is proven.
+- Global payment coverage before provider and jurisdiction selection.
+- Unmoderated comments.
+- Automated legal approval.
+- Guaranteed SEO or AI search placement.
+
+======================================================================
+18. MVP SCOPE: WHAT MUST WORK FIRST
+======================================================================
+
+The first genuinely useful release should include:
+
+NETWORK ADMIN:
+- Secure login.
+- Create/edit/suspend a tenant.
+- Configure name, slug, logo, theme, type, locale, categories, and domain.
+- Invite users and assign roles.
+- View provisioning status.
+- View tenant health and audit logs.
+
+TENANT ADMIN:
+- Configure publication settings.
+- Manage categories and navigation.
+- Manage team invitations and roles.
+- Configure editorial workflow.
+- Configure source registry.
+
+REPORTER:
+- Sign in individually.
+- View assignments.
+- Create/edit draft.
+- Upload media with credit/rights fields.
+- Add source URLs and notes.
+- Submit for review.
+- See editor feedback.
+
+EDITOR:
+- Review drafts.
+- View sources and verification checklist.
+- Request changes.
+- Approve and publish.
+- Schedule publication.
+- Correct/unpublish with audit history.
+
+PUBLIC SITE:
+- Tenant-specific domain/host.
+- Responsive homepage.
+- Category page.
+- Article page.
+- About/contact/editorial policy pages.
+- Author page.
+- Search.
+- SEO metadata and structured data.
+- Sitemap and robots configuration.
+
+PLATFORM:
+- Tenant isolation.
+- Audit logs.
+- Cloud backups.
+- Monitoring.
+- Staging deployment.
+- CI/CD.
+- Domain verification.
+- One-click provisioning after prerequisites.
+- Demo tenant and sample content.
+
+AI:
+- Ingest approved RSS/API sources and preserve source provenance.
+- Generate internal briefs, research, drafts and structured content.
+- Execute policy-authorized low-risk publishing after evidence, rights, quality
+  and risk gates pass.
+- Route high-risk, disputed, market-sensitive or insufficiently evidenced
+  material to a qualified human editor before publication.
+- Record agent actions and provide pause, override, correction and rollback.
+
+This is the MVP. Everything else is a later phase unless the founder explicitly
+changes priority.
+
+======================================================================
+19. REMAINING FOUNDER DECISIONS — REQUIRED BEFORE FINAL PRODUCTION DESIGN
+======================================================================
+
+The following remaining decisions materially affect architecture, cost, legal
+structure, and implementation. The five Version 2.0 founder decisions are
+resolved above and are not reopened here. Defaults below are proposals only.
+
+D1. Master brand and first public domain
+Question: Which is the final master identity?
+Candidates appearing in the discussions/BRD include:
+- The World Times / theworldtimes.news
+- Times of World / timesofworld.news
+- The Global Times / theglobaltimes.news
+- Times of World Journal / timesofworldjournal.news
+Default: Keep brand and domain fully configurable; do not hardcode or publicly
+launch until trademark/domain review is complete.
+
+D2.0. Commercial model — RESOLVED
+Decision: BOTH. WorldNews will operate its own publications and offer SaaS /
+managed publishing to external publishers. See Section 0.1 and 11.2.
+
+D4.0. Newsroom model — RESOLVED
+Decision: HYBRID. Central network desk plus publication-level editors and
+reporters, with explicit editorial authority boundaries. See Section 0.1.
+
+D5.0. AI autonomy — RESOLVED
+Decision: AUTONOMOUS within policy-bounded controls, with mandatory human
+escalation for high-risk content and a full audit/override system. See Section
+0.1 and 4.8. This does not authorize unbounded autonomous publishing.
+
+D6.0. Language strategy — RESOLVED
+Decision: GLOBAL MULTILINGUAL. Internationalization from day one; languages
+activated in operationally supported waves. See Section 0.1 and 4.11.
+
+D7.0. First launch — RESOLVED
+Decision: BUSINESS NEWS publication. Use it as the first end-to-end pilot and
+reference tenant. See Section 0.1 and Phase 5.
+
+D8. News sources and licences
+Question: Which sources are already licensed/approved?
+Default: Start with official RSS feeds and sources whose terms permit the
+intended ingestion and internal processing. No unauthorized scraping or
+republication.
+
+D9. Technology commitment
+Question: Confirm GCP + Firebase + Cloudflare + Gemini as the initial stack?
+Default: Yes, with Cloud Run and PostgreSQL first; defer GKE until justified.
+
+D10. Frontend and backend language
+Question: TypeScript end-to-end, or TypeScript frontend + Python AI/backend?
+Default: TypeScript for web/API; Python may be introduced for specialized
+data/AI workers only when a clear benefit exists.
+
+D11. Monetization in MVP
+Question: Ads, subscriptions, both, or neither initially?
+Default: No payment processing in first MVP; design extension points and
+sponsored-content labels.
+
+D12. Reader accounts and comments
+Question: Are accounts/comments required at launch?
+Default: Public reading without login; newsletter signup with consent. Defer
+comments until moderation capacity is ready.
+
+D13. Domain management
+Question: Will the platform manage domains purchased by the company, or should
+third-party publishers connect their own domains?
+Default: Support both verified company-owned domains and customer-owned domains
+through DNS verification.
+
+D14. Initial operating budget
+Question: What is the maximum monthly cloud/software budget for development,
+staging, and the first live publication?
+Default: The agent must not create paid resources until a founder-approved
+budget ceiling is entered.
+
+D15. Team size and user capacity
+Question: How many network admins, editors, reporters, and publications should
+the MVP support?
+Default: Architect for scalable tenant membership, but benchmark the MVP with
+a modest pilot dataset and load test before setting capacity claims.
+
+D16. Mobile applications
+Question: Is a dedicated Android/iOS app required in the first release?
+Default: Responsive web/PWA first; native apps later.
+
+D17. Editorial independence and governance
+Question: Can network-level administrators override tenant editorial decisions?
+Default: No silent override. Any emergency intervention must be permissioned,
+reason-coded, logged, and governed by published internal policy.
+
+D18. Company and ownership structure
+Question: Which legal entity will own the platform, domains, trademarks, and
+publications?
+Default: Keep ownership metadata configurable; obtain legal/accounting advice
+before domain and trademark registrations.
+
+======================================================================
+20. PROJECT SUCCESS METRICS
+======================================================================
+
+Platform:
+- Time to create and provision a publication.
+- Provisioning success/failure rate.
+- Number of active publications.
+- Cost per active publication.
+- Uptime and page performance.
+- Tenant isolation test pass rate.
+- Security incident count and resolution time.
+- Backup restore success.
+
+Newsroom:
+- Time from assignment to submission.
+- Time from submission to publication.
+- Editorial queue age.
+- Verification completion rate.
+- Correction rate and correction response time.
+- Percentage of stories with complete source provenance.
+- AI suggestion acceptance/edit/rejection rate.
+- AI factual error rate in evaluated samples.
+
+Audience:
+- Returning readers.
+- Engaged sessions.
+- Newsletter subscribers.
+- Search impressions/clicks.
+- Direct and referral traffic.
+- Reader feedback and trust indicators.
+- Audience reach reported with clear measurement definitions.
+
+Business:
+- Revenue by tenant and channel.
+- Cost per 1,000 sessions.
+- AI cost per published story.
+- Subscription conversion and churn.
+- Gross margin per publication.
+- Advertiser renewal and complaint rates.
+
+Do not set vanity targets without baseline data. Measure quality and trust,
+not only traffic volume.
+
+======================================================================
+20A. FIRST PUBLICATION: BUSINESS NEWS PILOT
+======================================================================
+
+20A.1 Purpose
+The first live publication is a business-news portal. It is the proving ground
+for the multi-tenant product, hybrid newsroom, autonomous AI governance,
+global-language architecture and commercial instrumentation.
+
+20A.2 Initial editorial coverage (configurable, not assumed final)
+- Companies, corporate announcements and business leadership.
+- Economy, trade, industry, manufacturing and supply chains.
+- Entrepreneurship, startups, venture capital and innovation.
+- Technology businesses and digital economy.
+- Markets and financial institutions, subject to data rights and editorial
+  controls.
+- Public policy and regulation where directly relevant to business.
+
+20A.3 Required business-news safeguards
+- Maintain a register of official company, exchange, regulator, central-bank,
+  government-statistics and licensed financial-data sources.
+- Record data licensing, redistribution limits, delay requirements and source
+  attribution for financial/market data.
+- Separate journalism from sponsored content, advertorials, affiliate links,
+  investment promotion and paid research.
+- Require disclosure of relevant ownership, financial interests, gifts,
+  sponsorship and conflicts of interest by staff/contributors.
+- Flag market-sensitive, investment-relevant, price-sensitive or disputed
+  claims for qualified human editorial review before publication.
+- Prohibit unsupported investment recommendations, fabricated forecasts,
+  guaranteed-return claims and misleading performance presentations.
+- Maintain corrections, right-of-reply, takedown and complaints workflows.
+
+20A.4 Pilot go-live gates
+- Named publisher/editorial lead and accountable business editor.
+- Approved editorial charter, coverage taxonomy, style guide and corrections
+  policy.
+- Source register with rights/terms review and ingestion permissions.
+- Tested AI policy matrix, source provenance, risk classification and agent
+  kill-switches.
+- Domain ownership and DNS verified; legal and privacy prerequisites reviewed.
+- At least one complete original reporting workflow tested from assignment to
+  publication and correction.
+- Multilingual foundations tested; only languages with competent editorial
+  review capacity are enabled for public publication.
+- Analytics, cost metering, backup, security and incident response operational.
+
+======================================================================
+21. FINAL PRODUCT DEFINITION
+======================================================================
+
+The finished system should allow an authorized operator to create and operate
+WorldNews-owned publications and external SaaS customer publications from the
+same governed multi-tenant platform. The first live reference publication is a
+business-news portal. AI autonomy is policy-bounded and auditable; the newsroom
+is hybrid; multilingual support is foundational.
+
+The finished system should allow an authorized operator to:
+
+1. Sign in to the central Network Control Center.
+2. Select "Create New Publication."
+3. Enter the publication's name, type, domain, audience, language, geography,
+   brand identity, editorial mission, and categories.
+4. Choose a theme and homepage layout.
+5. Verify domain ownership and configure DNS.
+6. Invite the publisher, administrator, editor, and reporters.
+7. Configure approved news sources and AI assistance.
+8. Review legal/compliance prerequisites.
+9. Preview the publication.
+10. Approve provisioning.
+11. Let the platform create tenant configuration, domain routing, theme,
+    taxonomy, CMS workspace, user memberships, and public site.
+12. Open the publication's admin/newsroom panel.
+13. Let reporters create stories and submit them to editors.
+14. Let editors verify, approve, schedule, publish, correct, or retract.
+15. Monitor publication performance, operational health, and cost from the
+    network dashboard.
+16. Repeat the process for the next publication without creating a new
+    codebase.
+
+A publication is not considered fully launch-ready merely because its website
+renders. It must also have an accountable publisher/editor, verified domain,
+appropriate legal status, editorial policies, approved content sources,
+security controls, and a functioning correction/takedown process.
+
+END OF MASTER BRD AND IMPLEMENTATION BLUEPRINT
