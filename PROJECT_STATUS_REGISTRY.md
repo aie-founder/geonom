@@ -67,12 +67,12 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 * **Files Created / Modified / Cleaned:**
   - Removed metadata folders: `Global-News/.git/`, `worldnew_story/.git/`
   - Created: `.gitignore`, `.env.example`, `worldnew_story/.env.example`, `Global-News/.env.example`, `CTO_CODEBASE_AUDIT_AND_UTILIZATION_PLAN.md`, `PROJECT_STATUS_REGISTRY.md`
-  - Updated: `README.md`, `brd-v2-execution-brief.md`, `ai-studio-adaptation-prompt.md`
+  - Updated: `README.md`, `brd-v2-execution-brief.md`, `ai-studio-adaptation-prompt.md`, `.gitattributes` (Git LFS tracking for `Global-News/Screens/*.gif`)
   - Sanitized: `Global-News/src/environment/environment.js`, `Global-News/src/main.js`, `Global-News/NewsApp/global-logic-ui/src/environment/environment.js`, `Global-News/Services/EmailSubscriptionService.cs`, `Global-News/NewsApp/appsettings.json`, `Global-News/BackgroundServices/appsettings.json`, `Global-News/BackgroundServices/Program.cs`
 * **Tests & Verification Executed:**
   - Automated credential/secret pattern scan across all tracked source files (`AIza`, `pk.ey`, `sk.ey`, SMTP passwords, DB passwords) -> **PASS (0 leaked credentials in tracked source)**.
-  - Git staging & tracking verification across `Global-News/` and `worldnew_story/` (verifying `.vs/`, `.next/`, `dist/` are excluded and all source files are tracked) -> **PASS**.
-  - Remote Git push to `https://github.com/aie-founder/geonom.git` (`main` branch) -> **Verified in Task 1 push step**.
+  - Git staging & tracking verification across `Global-News/` and `worldnew_story/` (verifying `.vs/`, `.next/`, `dist/` are excluded and all 244 source/asset files are tracked) -> **PASS**.
+  - Remote Git push verification to `https://github.com/aie-founder/geonom.git` (`main` branch) -> **PASS** (resolved 251 KB/s uplink HTTP 401/408 pack timeout via `http.postBuffer=524288000`, `http.version=HTTP/1.1`, chunked commits `b492a99` & `72408b5`, and Git LFS commit `ad101b6` for the 23.3 MB GIF).
 * **Remaining Work:**
   - Application coding Milestones `M1` through `M7` in Google AI Studio, followed by Milestone `M8` live GCP + Cloudflare production deployment in Google Antigravity.
 * **Current Bottlenecks & Technical Watchpoints:**
