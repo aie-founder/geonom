@@ -38,7 +38,7 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 | **M5** | **Editorial CMS, Reporter/Editor Workspaces, Media Rights & Verification/Corrections** (`D2.0-2`, Sec 4.4, 4.5, 4.6, 4.9, 8.3) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:24Z) | `DONE` | Full `IDEA -> ... -> PUBLISHED -> CORRECTED/RETRACTED` flow; immutable block revisions & non-destructive restore; `MediaRights` publish gate & upload session API; claim/evidence verification checklist (high-risk/market-moving gate); public correction/retraction notices & ledger (`24/24` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M6** | **Governed Source Ingestion & Policy-Bounded Autonomous Gemini AI + Kill Switches** (`D2.0-3`, Sec 4.7, 4.8) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:36Z) | `DONE` | Approved RSS/API allowlist + SSRF guard + full-text storage cap + deduplication/quarantine/Jaccard clustering; policy-bounded `@google/genai` (`gemini-helium` Interactions API) orchestrator with explicit `GEMINI_API_KEY` absent fallback; prompt-injection defense; high-risk & market-moving human escalation queue; `GLOBAL > TENANT > AGENT` kill switches enforced (`28/28` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M7** | **Must-Pass Security/Isolation Test Suite, OpenAPI `/api/v1` Spec & Antigravity Stage-2 Handoff** (Sec 6.6, 14, 17.4) | Stage 1 -> 2 Gate (AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:39Z) | `DONE` | All Sec 14.2 security & cross-tenant isolation tests pass (`33/33` total tests, `tsc --noEmit`, `vite build` PASS); `docs/openapi-v1.yaml` (OpenAPI 3.1) & `docs/ARCHITECTURE_HANDOFF.md` (4 Mermaid diagrams + Stage-2 cutover map) created; secret scan `ZERO_SECRET_MATCHES`; zero `dangerouslySetInnerHTML`/`innerHTML`/`localStorage` tokens. Ready for `M8`. |
-| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1–M8.3 DONE** (`#010`–`#013`), **`D14` set to `\$1/mo` cap** (no paid cloud resources created), **M8.4 RLS Hardening Kit READY** (`#014` — `40/40` tests PASS; Docker Desktop stopped so live PG16 smoke test pending startup). |
+| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1–M8.4 (Local \$0 PG16 + `ENABLE + FORCE RLS` VERIFIED `PASS`)** (`#010`–`#015`). `D14` cap = `\$1/mo` (zero paid cloud spend). Next: live Prisma adapter / `M8.5` Identity Platform MFA / `M8.6` GCS+Gemini+Workers. |
 
 ---
 
@@ -432,3 +432,24 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 * **Next Action Play & Immediate Next Step:**
   1. **Play:** Push `M8.4` RLS hardening kit to `https://github.com/aie-founder/geonom`.
   2. **Immediate Next Step:** Once Docker Desktop is started, run the 3 commands above to capture live `RLS_SMOKE_PASS` against PostgreSQL 16.
+
+### Sync Entry #015 — 2026-12-28 (Antigravity CTO / Principal Cloud Architect / Security Auditor)
+* **Milestone:** `M8.4 Live PostgreSQL 16 RLS Proof` (`DONE — \$0 Local Container Verified`)
+* **What Was Done:**
+  1. Started **`worldnews-pg16-local`** (`postgres:16-alpine` on port `5433`) via Docker Desktop `29.5.3` (`/run/postgresql:5432 - accepting connections`).
+  2. Applied **`prisma/migrations/0002_rls_hardening/migration.sql`** cleanly (`ON_ERROR_STOP=1`: `CREATE FUNCTION` x3 + `DO` block PASS).
+  3. Upgraded **`scripts/verify-rls.sql`** to execute under a **non-superuser role (`rls_test_user NOLOGIN NOSUPERUSER NOBYPASSRLS`)** with an explicit **cross-tenant `INSERT` attack check**, because PostgreSQL superusers bypass RLS even with `FORCE ROW LEVEL SECURITY`.
+  4. Executed `scripts/verify-rls.sql` against live PostgreSQL 16 -> **`RLS_SMOKE_PASS: ENABLE + FORCE ROW LEVEL SECURITY blocked cross-tenant SELECT and INSERT as non-superuser.`**
+* **Files Modified:**
+  - Updated: `scripts/verify-rls.sql`, `PROJECT_STATUS_REGISTRY.md`
+* **Tests & Verification Executed:**
+  - `docker compose up -d` (`worldnews-pg16-local` healthy) -> **PASS**
+  - `0002_rls_hardening/migration.sql` -> **PASS**
+  - `scripts/verify-rls.sql` (Tenant A `SELECT = 1`, cross-tenant `INSERT` blocked with `insufficient_privilege`, unset tenant `SELECT = 0`, rolled back cleanly) -> **`RLS_SMOKE_PASS`**
+* **Remaining Work:**
+  - Live Prisma DB adapter swap when a \$0 free-tier or funded PostgreSQL instance is attached; `M8.5` (Identity Platform / Firebase Auth + MFA), `M8.6` (GCS V4 signed URLs, Secret Manager `GEMINI_API_KEY`, Pub/Sub workers, SMTP), `M8.7` (Cloudflare WAF/DNS/Turnstile), and `M8.8` (final smoke/security/kill-switch drill).
+* **Current Bottlenecks:**
+  - `D14` budget cap is `\$1/mo` — keeping Cloud SQL unprovisioned until Founder approves a funded production budget or selects a free-tier managed Postgres host (e.g., Neon / Supabase / local Docker).
+* **Next Action Play & Immediate Next Step:**
+  1. **Play:** Push `scripts/verify-rls.sql` and Sync Entry `#015` to `https://github.com/aie-founder/geonom`.
+  2. **Immediate Next Step:** Proceed to **`M8.5`** (wire Firebase/Identity Platform JWT verification + MFA policy guard in `src/modules/auth/`) OR wire the Prisma `78`-model client against local `worldnews-pg16-local` (`localhost:5433`).
