@@ -38,7 +38,7 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 | **M5** | **Editorial CMS, Reporter/Editor Workspaces, Media Rights & Verification/Corrections** (`D2.0-2`, Sec 4.4, 4.5, 4.6, 4.9, 8.3) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:24Z) | `DONE` | Full `IDEA -> ... -> PUBLISHED -> CORRECTED/RETRACTED` flow; immutable block revisions & non-destructive restore; `MediaRights` publish gate & upload session API; claim/evidence verification checklist (high-risk/market-moving gate); public correction/retraction notices & ledger (`24/24` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M6** | **Governed Source Ingestion & Policy-Bounded Autonomous Gemini AI + Kill Switches** (`D2.0-3`, Sec 4.7, 4.8) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:36Z) | `DONE` | Approved RSS/API allowlist + SSRF guard + full-text storage cap + deduplication/quarantine/Jaccard clustering; policy-bounded `@google/genai` (`gemini-helium` Interactions API) orchestrator with explicit `GEMINI_API_KEY` absent fallback; prompt-injection defense; high-risk & market-moving human escalation queue; `GLOBAL > TENANT > AGENT` kill switches enforced (`28/28` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M7** | **Must-Pass Security/Isolation Test Suite, OpenAPI `/api/v1` Spec & Antigravity Stage-2 Handoff** (Sec 6.6, 14, 17.4) | Stage 1 -> 2 Gate (AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:39Z) | `DONE` | All Sec 14.2 security & cross-tenant isolation tests pass (`33/33` total tests, `tsc --noEmit`, `vite build` PASS); `docs/openapi-v1.yaml` (OpenAPI 3.1) & `docs/ARCHITECTURE_HANDOFF.md` (4 Mermaid diagrams + Stage-2 cutover map) created; secret scan `ZERO_SECRET_MATCHES`; zero `dangerouslySetInnerHTML`/`innerHTML`/`localStorage` tokens. Ready for `M8`. |
-| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1 DONE** (`#010`), **M8.2 Safe Staging** (`#011`), **Portal Generator Redesign PUSHED** (`de407d5`, `#012`), **M8.3 Terraform Blueprints & Dockerfile READY** (`#013`, zero paid resources created yet). |
+| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1–M8.3 DONE** (`#010`–`#013`), **`D14` set to `\$1/mo` cap** (no paid cloud resources created), **M8.4 RLS Hardening Kit READY** (`#014` — `40/40` tests PASS; Docker Desktop stopped so live PG16 smoke test pending startup). |
 
 ---
 
@@ -403,3 +403,32 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 * **Next Action Play & Immediate Next Step:**
   1. **Play:** Push `M8.3` blueprints to GitHub (done below).
   2. **Immediate Next Step:** Confirm **M8.4** (either spin up local Docker PostgreSQL 16 to test `prisma/migrations/0001_init/migration.sql` `ENABLE + FORCE RLS` for \$0, OR approve `D14` budget ceiling to provision `worldnews-source`).
+
+### Sync Entry #014 — 2026-12-28 (Antigravity CTO / Principal Cloud Architect / Security Auditor)
+* **Milestone:** `M8.4 (Local \$0 Docker PG16 + FORCE RLS Hardening Kit) & D14 \$1 Budget Cap` (`DONE — Live Container Execution Waiting on Docker Desktop`)
+* **What Was Done:**
+  1. Updated Founder Decision **`D14`** monthly budget ceiling to **`\$1/mo`** (minimum safe staging cap) in `infra/terraform/variables.tf` and `infra/terraform/terraform.tfvars.example`. Confirmed **zero paid cloud resources created** (Cloud SQL stays strictly unprovisioned under a `\$1/mo` cap).
+  2. Authored local **\$0 PostgreSQL 16** environment in `docker-compose.yml` (`postgres:16-alpine` on port `5433`, healthcheck, persistent volume).
+  3. Authored **`prisma/migrations/0002_rls_hardening/migration.sql`**: standardizes `app.tenant_id` (with fallback to `app.current_tenant_id`), adds `current_app_user_id()` & `is_network_admin_session()`, enforces **`ENABLE + FORCE ROW LEVEL SECURITY`** on all strict tenant tables, and adds explicit nullable-tenant policies for `audit_events`, `incidents`, `background_jobs`, and `deployments`.
+  4. Authored **`scripts/verify-rls.sql`** automated cross-tenant isolation proof (Tenant A sees only Tenant A, unset session sees `0` rows, cleanly rolls back).
+  5. Authored **`src/modules/db/prisma-rls.ts`** (`assertSafeRlsIdentifier`, `buildSetLocalRlsStatements`, `applyTransactionRlsContext`) to bind `SET LOCAL` session variables safely inside every Prisma transaction without connection-pool leakage or SQL injection.
+  6. Added **`tests/m8-rls-sql.test.ts`** and wired it into `package.json`.
+* **Files Created / Modified:**
+  - Created: `docker-compose.yml`, `prisma/migrations/0002_rls_hardening/migration.sql`, `scripts/verify-rls.sql`, `src/modules/db/prisma-rls.ts`, `tests/m8-rls-sql.test.ts`
+  - Modified: `infra/terraform/variables.tf`, `infra/terraform/terraform.tfvars.example`, `package.json`, `PROJECT_STATUS_REGISTRY.md`
+* **Tests & Verification Executed:**
+  - `npm run lint` (`tsc --noEmit`) -> **PASS (`0` errors)**
+  - `npm run build` (`vite build`) -> **PASS (`1.19s`, `0` warnings)**
+  - `npm test` -> **PASS (`40/40` tests, `0` failures, `3.98s` — includes 2 new M8.4 RLS & SQL-injection guard tests)**
+  - Docker check -> Docker Desktop binary is installed, but its engine pipe (`dockerDesktopLinuxEngine`) is not currently running.
+* **Remaining Work / Bottleneck:**
+  - Start **Docker Desktop**, then run:
+    ```powershell
+    docker compose up -d
+    docker exec -i worldnews-pg16-local psql -U postgres -d veritas_engine -v ON_ERROR_STOP=1 < prisma/migrations/0002_rls_hardening/migration.sql
+    docker exec -i worldnews-pg16-local psql -U postgres -d veritas_engine -v ON_ERROR_STOP=1 < scripts/verify-rls.sql
+    ```
+  - Under a `\$1/mo` GCP cap (`D14`), live Cloud SQL remains deferred; Cloud Run scale-to-zero free tier + local/free-tier PostgreSQL can be evaluated next.
+* **Next Action Play & Immediate Next Step:**
+  1. **Play:** Push `M8.4` RLS hardening kit to `https://github.com/aie-founder/geonom`.
+  2. **Immediate Next Step:** Once Docker Desktop is started, run the 3 commands above to capture live `RLS_SMOKE_PASS` against PostgreSQL 16.

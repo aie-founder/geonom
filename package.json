@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/m1.test.ts tests/m2.test.ts tests/m3.test.ts tests/m4.test.ts tests/m5.test.ts tests/m6.test.ts tests/m7-security.test.ts tests/m8-generator.test.ts"
+    "test": "tsx --test tests/m1.test.ts tests/m2.test.ts tests/m3.test.ts tests/m4.test.ts tests/m5.test.ts tests/m6.test.ts tests/m7-security.test.ts tests/m8-generator.test.ts tests/m8-rls-sql.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

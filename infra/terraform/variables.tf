@@ -54,9 +54,9 @@ variable "primary_jurisdiction" {
 }
 
 variable "monthly_budget_usd" {
-  description = "Founder Decision D14: monthly cloud budget ceiling for monitoring alerts."
+  description = "Founder Decision D14: monthly cloud budget ceiling for monitoring alerts ($1 minimum safe staging cap)."
   type        = number
-  default     = 50
+  default     = 1
 }
 
 variable "db_tier" {

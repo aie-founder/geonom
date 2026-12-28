@@ -1,0 +1,23 @@
+# Local $0 PostgreSQL 16 development & RLS verification environment
+# Start Docker Desktop first, then run: docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: worldnews-pg16-local
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: veritas_engine
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local_dev_change_me
+    ports:
+      - "5433:5432"
+    volumes:
+      - worldnews_pg16_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d veritas_engine"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  worldnews_pg16_data:
