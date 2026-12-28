@@ -35,6 +35,14 @@ export function canTransitionTenantStatus(
   return ALLOWED_TENANT_TRANSITIONS[from].includes(to);
 }
 
+export interface SupportedLanguageOption {
+  code: string;
+  locale: string;
+  label: string;
+  script: string;
+  direction: TextDirection;
+}
+
 export interface TenantLocaleProfile {
   language: string;
   locale: string;
@@ -100,6 +108,8 @@ export interface TenantRecord {
   localeProfile: TenantLocaleProfile;
   isReferencePilot: boolean;
   wizardStepCompleted: number;
+  portalPresetId?: string;
+  supportedLanguages?: SupportedLanguageOption[];
   domains: TenantDomainRecord[];
   brand: TenantBrandInfo;
   theme: TenantThemeInfo;

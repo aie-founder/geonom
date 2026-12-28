@@ -5,6 +5,8 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   createSeedDatabase,
   type SeedDatabase,
@@ -13,11 +15,16 @@ import {
 } from './seed';
 import {
   canTransitionTenantStatus,
+  type SupportedLanguageOption,
+  type TenantBrandInfo,
   type TenantKind,
   type TenantLifecycleStatus,
   type TenantRecord,
+  type TenantSettingsInfo,
+  type TenantThemeInfo,
   type TextDirection,
 } from '../tenant/types';
+import { getPresetById, LANGUAGE_CATALOG } from '../tenant/portal-presets';
 import type { ArticleSummary } from '../editorial/state-machine';
 import type { SourceRecord } from '../ingestion/source-policy';
 import type {
@@ -57,6 +64,12 @@ export interface CreateTenantInput {
   planCode: string;
   actorUserId: string;
   idempotencyKey?: string;
+  portalPresetId?: string;
+  brand?: Partial<TenantBrandInfo>;
+  theme?: Partial<TenantThemeInfo>;
+  settings?: Partial<TenantSettingsInfo>;
+  categories?: { slug: string; name: string }[];
+  supportedLanguages?: SupportedLanguageOption[];
 }
 
 export interface UpdateTenantInput {
@@ -67,6 +80,22 @@ export interface UpdateTenantInput {
   wordmark?: string;
   tagline?: string;
   allowAiAutoPublishLowRisk?: boolean;
+  portalPresetId?: string;
+  brand?: Partial<TenantBrandInfo>;
+  theme?: Partial<TenantThemeInfo>;
+  settings?: Partial<TenantSettingsInfo>;
+  categories?: { id?: string; slug: string; name: string; sortOrder?: number }[];
+  supportedLanguages?: SupportedLanguageOption[];
+  defaultDirection?: TextDirection;
+  defaultLanguage?: string;
+  defaultLocale?: string;
+  actorUserId: string;
+}
+
+export interface CloneTenantInput {
+  name: string;
+  slug: string;
+  hostname: string;
   actorUserId: string;
 }
 
@@ -202,9 +231,39 @@ export class TenantScopedRepository {
     }
 
     const plan = this.db.plans.find((p) => p.code === input.planCode) ?? this.db.plans[1];
+    const preset = getPresetById(input.portalPresetId);
     const now = new Date().toISOString();
     const id = `ten_${crypto.randomBytes(5).toString('hex')}`;
     const verificationToken = `wn-verify-${crypto.randomBytes(8).toString('hex')}`;
+
+    const catSeeds =
+      input.categories && input.categories.length > 0
+        ? input.categories
+        : preset?.starterCategories ?? [
+            { slug: 'news', name: 'News' },
+            { slug: 'analysis', name: 'Analysis' },
+            { slug: 'markets', name: 'Markets' },
+          ];
+    const tenantCategories = catSeeds.map((c, idx) => ({
+      id: `cat_${crypto.randomBytes(4).toString('hex')}`,
+      tenantId: id,
+      slug: c.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+      name: c.name.trim(),
+      sortOrder: idx + 1,
+    }));
+
+    const supportedLanguages: SupportedLanguageOption[] =
+      input.supportedLanguages && input.supportedLanguages.length > 0
+        ? input.supportedLanguages
+        : [
+            LANGUAGE_CATALOG.find((l) => l.code === input.language.trim()) ?? {
+              code: input.language.trim(),
+              locale: input.locale.trim(),
+              label: input.language.trim().toUpperCase(),
+              script: input.script.trim(),
+              direction: input.direction,
+            },
+          ];
 
     const tenant: TenantRecord = {
       id,
@@ -227,6 +286,8 @@ export class TenantScopedRepository {
       },
       isReferencePilot: false,
       wizardStepCompleted: 5,
+      portalPresetId: preset?.id ?? input.portalPresetId,
+      supportedLanguages,
       domains: [
         {
           id: `dom_${crypto.randomBytes(4).toString('hex')}`,
@@ -239,43 +300,89 @@ export class TenantScopedRepository {
         },
       ],
       brand: {
-        wordmark: input.name.trim(),
-        tagline: input.primaryCategory.trim(),
-        publisherName: input.name.trim(),
-        contactEmail: `editorial@${normalizedHost}`,
-        editorialPolicyUrl: '/trust/editorial-policy',
-        correctionsUrl: '/trust/corrections',
-        conflictPolicy: 'Disclose relevant holdings and sponsorships prior to publication.',
+        wordmark: input.brand?.wordmark?.trim() || input.name.trim(),
+        tagline: input.brand?.tagline?.trim() || preset?.tagline || input.primaryCategory.trim(),
+        publisherName: input.brand?.publisherName?.trim() || input.name.trim(),
+        contactEmail: input.brand?.contactEmail?.trim() || `editorial@${normalizedHost}`,
+        editorialPolicyUrl: input.brand?.editorialPolicyUrl || '/trust/editorial-policy',
+        correctionsUrl: input.brand?.correctionsUrl || '/trust/corrections',
+        conflictPolicy:
+          input.brand?.conflictPolicy ||
+          'Disclose relevant holdings and sponsorships prior to publication.',
       },
       theme: {
-        primaryColor: '#0F172A',
-        accentColor: '#1E3A5F',
-        surfaceMode: 'archival-light',
-        displayFont: input.direction === 'RTL' ? 'Amiri' : 'Cormorant Garamond',
-        bodyFont: input.direction === 'RTL' ? 'Amiri' : 'Poppins',
-        rtlFont: 'Amiri',
-        homepageLayout: 'broadsheet-3-tier',
+        primaryColor: input.theme?.primaryColor || preset?.theme.primaryColor || '#1E3A5F',
+        accentColor: input.theme?.accentColor || preset?.theme.accentColor || '#9A3412',
+        surfaceMode: input.theme?.surfaceMode || preset?.theme.surfaceMode || 'archival-light',
+        displayFont:
+          input.theme?.displayFont ||
+          preset?.theme.displayFont ||
+          (input.direction === 'RTL' ? 'Amiri' : 'Cormorant Garamond'),
+        bodyFont:
+          input.theme?.bodyFont ||
+          preset?.theme.bodyFont ||
+          (input.direction === 'RTL' ? 'Amiri' : 'Poppins'),
+        rtlFont: input.theme?.rtlFont || 'Amiri',
+        homepageLayout:
+          input.theme?.homepageLayout || preset?.theme.homepageLayout || 'broadsheet-3-tier',
       },
       settings: {
-        allowAiAutoPublishLowRisk: false,
-        requireTwoStepHighRisk: true,
-        requireConflictDisclosure: true,
-        marketDataDelayNotice: 'Reference data delayed; not investment advice.',
-        enabledLanguages: [input.language.trim()],
-        commentsEnabled: false,
-        newsletterEnabled: true,
-        fxWidgetEnabled: true,
-        weatherWidgetEnabled: true,
+        allowAiAutoPublishLowRisk: input.settings?.allowAiAutoPublishLowRisk ?? false,
+        requireTwoStepHighRisk: input.settings?.requireTwoStepHighRisk ?? true,
+        requireConflictDisclosure: input.settings?.requireConflictDisclosure ?? true,
+        marketDataDelayNotice:
+          input.settings?.marketDataDelayNotice ??
+          'Reference market figures may be delayed; informational only, not investment advice.',
+        enabledLanguages: supportedLanguages.map((l) => l.code),
+        commentsEnabled: input.settings?.commentsEnabled ?? false,
+        newsletterEnabled:
+          input.settings?.newsletterEnabled ?? preset?.defaultWidgets.newsletterEnabled ?? true,
+        fxWidgetEnabled:
+          input.settings?.fxWidgetEnabled ?? preset?.defaultWidgets.fxWidgetEnabled ?? false,
+        weatherWidgetEnabled:
+          input.settings?.weatherWidgetEnabled ?? preset?.defaultWidgets.weatherWidgetEnabled ?? true,
       },
-      categories: [
-        { id: `cat_${crypto.randomBytes(4).toString('hex')}`, tenantId: id, slug: 'news', name: 'News', sortOrder: 1 },
-        { id: `cat_${crypto.randomBytes(4).toString('hex')}`, tenantId: id, slug: 'markets', name: 'Markets', sortOrder: 2 },
-      ],
+      categories: tenantCategories,
       createdAt: now,
       updatedAt: now,
     };
 
     this.db.tenants.push(tenant);
+
+    // Seed 1 clearly labeled starter welcome story so newly generated portals look complete immediately
+    const firstCat = tenantCategories[0];
+    this.db.articles.unshift({
+      id: `art_${crypto.randomBytes(5).toString('hex')}`,
+      tenantId: id,
+      storyGroupId: `grp_${crypto.randomBytes(4).toString('hex')}`,
+      categorySlug: firstCat.slug,
+      categoryName: firstCat.name,
+      slug: `welcome-to-${normalizedSlug}`,
+      title:
+        input.direction === 'RTL'
+          ? `انطلاق ${tenant.brand.wordmark}: ${tenant.brand.tagline}`
+          : `Welcome to ${tenant.brand.wordmark}: ${tenant.brand.tagline}`,
+      deck: tenant.editorialMission,
+      authorName: `${tenant.brand.wordmark} Editorial Desk`,
+      authorRole: 'Accountable Editorial Desk',
+      language: tenant.localeProfile.language,
+      locale: tenant.localeProfile.locale,
+      direction: tenant.localeProfile.direction,
+      status: 'PUBLISHED',
+      contentType: 'ORIGINAL',
+      riskLevel: 'LOW',
+      verificationStatus: 'VERIFIED',
+      heroImageUrl: '/src/assets/images/pilot_hero_exchange_1798379094772.jpg',
+      heroImageAlt: `${tenant.brand.wordmark} newsroom desk`,
+      conflictDisclosure: null,
+      dataDelayNotice: null,
+      aiAssisted: false,
+      aiDisclosureNote: null,
+      readTimeMinutes: 2,
+      publishedAt: now,
+      sourceAttribution: `${tenant.brand.wordmark} Official Launch Note`,
+    });
+
     this.db.killSwitches.push({
       id: `ks_${crypto.randomBytes(4).toString('hex')}`,
       networkId: this.db.network.id,
@@ -314,7 +421,7 @@ export class TenantScopedRepository {
       period: '2026-12',
       activeUsers: 1,
       maxUsers: plan.maxUsers,
-      articlesPublished: 0,
+      articlesPublished: 1,
       maxArticlesPerMonth: plan.maxArticlesPerMonth,
       aiTokensUsed: 0,
       maxAiTokensPerMonth: plan.maxAiTokensPerMonth,
@@ -334,10 +441,62 @@ export class TenantScopedRepository {
       resourceType: 'Tenant',
       resourceId: id,
       classification: 'INTERNAL',
-      payload: { slug: normalizedSlug, kind: input.kind, hostname: normalizedHost },
+      payload: {
+        slug: normalizedSlug,
+        kind: input.kind,
+        hostname: normalizedHost,
+        preset: tenant.portalPresetId ?? 'custom',
+      },
     });
 
     return { tenant, idempotentReplay: false };
+  }
+
+  cloneTenant(sourceTenantId: string, input: CloneTenantInput): TenantRecord {
+    const source = this.getTenantById(sourceTenantId);
+    if (!source) throw new Error('TENANT_NOT_FOUND');
+
+    const { tenant } = this.createTenant({
+      name: input.name,
+      slug: input.slug,
+      hostname: input.hostname,
+      kind: source.kind,
+      primaryCategory: source.primaryCategory,
+      editorialMission: source.editorialMission,
+      language: source.localeProfile.language,
+      locale: source.localeProfile.locale,
+      script: source.localeProfile.script,
+      direction: source.localeProfile.direction,
+      country: source.localeProfile.country,
+      timezone: source.localeProfile.timezone,
+      currency: source.localeProfile.currency,
+      planCode: source.planCode,
+      actorUserId: input.actorUserId,
+      portalPresetId: source.portalPresetId,
+      brand: {
+        wordmark: input.name.trim(),
+        tagline: source.brand.tagline,
+        publisherName: input.name.trim(),
+        contactEmail: `editorial@${input.hostname.trim().toLowerCase()}`,
+        conflictPolicy: source.brand.conflictPolicy,
+      },
+      theme: { ...source.theme },
+      settings: { ...source.settings },
+      categories: source.categories.map((c) => ({ slug: c.slug, name: c.name })),
+      supportedLanguages: source.supportedLanguages?.map((l) => ({ ...l })),
+    });
+
+    this.audit.append({
+      tenantId: tenant.id,
+      actorUserId: input.actorUserId,
+      action: 'TENANT_CLONED',
+      resourceType: 'Tenant',
+      resourceId: tenant.id,
+      classification: 'INTERNAL',
+      payload: { clonedFromTenantId: source.id, clonedFromSlug: source.slug },
+    });
+
+    return tenant;
   }
 
   updateTenant(tenantId: string, input: UpdateTenantInput): TenantRecord {
@@ -347,11 +506,37 @@ export class TenantScopedRepository {
     if (input.name !== undefined) tenant.name = input.name.trim();
     if (input.primaryCategory !== undefined) tenant.primaryCategory = input.primaryCategory.trim();
     if (input.editorialMission !== undefined) tenant.editorialMission = input.editorialMission.trim();
+    if (input.portalPresetId !== undefined) tenant.portalPresetId = input.portalPresetId;
     if (input.wordmark !== undefined) tenant.brand.wordmark = input.wordmark.trim();
     if (input.tagline !== undefined) tenant.brand.tagline = input.tagline.trim();
+    if (input.brand) {
+      tenant.brand = { ...tenant.brand, ...input.brand };
+    }
+    if (input.theme) {
+      tenant.theme = { ...tenant.theme, ...input.theme };
+    }
+    if (input.settings) {
+      tenant.settings = { ...tenant.settings, ...input.settings };
+    }
     if (input.allowAiAutoPublishLowRisk !== undefined) {
       tenant.settings.allowAiAutoPublishLowRisk = input.allowAiAutoPublishLowRisk;
     }
+    if (input.categories) {
+      tenant.categories = input.categories.map((c, idx) => ({
+        id: c.id || `cat_${crypto.randomBytes(4).toString('hex')}`,
+        tenantId: tenant.id,
+        slug: c.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+        name: c.name.trim(),
+        sortOrder: c.sortOrder ?? idx + 1,
+      }));
+    }
+    if (input.supportedLanguages && input.supportedLanguages.length > 0) {
+      tenant.supportedLanguages = input.supportedLanguages;
+      tenant.settings.enabledLanguages = input.supportedLanguages.map((l) => l.code);
+    }
+    if (input.defaultLanguage !== undefined) tenant.localeProfile.language = input.defaultLanguage;
+    if (input.defaultLocale !== undefined) tenant.localeProfile.locale = input.defaultLocale;
+    if (input.defaultDirection !== undefined) tenant.localeProfile.direction = input.defaultDirection;
     if (input.wizardStepCompleted !== undefined) {
       tenant.wizardStepCompleted = Math.max(
         tenant.wizardStepCompleted,
@@ -367,10 +552,52 @@ export class TenantScopedRepository {
       resourceType: 'Tenant',
       resourceId: tenant.id,
       classification: 'INTERNAL',
-      payload: { wizardStepCompleted: tenant.wizardStepCompleted },
+      payload: {
+        wizardStepCompleted: tenant.wizardStepCompleted,
+        homepageLayout: tenant.theme.homepageLayout,
+        enabledLanguages: tenant.settings.enabledLanguages,
+      },
     });
 
     return tenant;
+  }
+
+  saveLocalSnapshot(filePath: string): void {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const payload = {
+      savedAt: new Date().toISOString(),
+      tenants: this.db.tenants,
+      articles: this.db.articles,
+      complianceTasks: this.db.complianceTasks,
+      killSwitches: this.db.killSwitches,
+      usageSnapshots: this.db.usageSnapshots,
+      provisioningJobs: Array.from(this.provisioningJobs.values()),
+    };
+    const tmp = `${filePath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmp, filePath);
+  }
+
+  loadLocalSnapshot(filePath: string): boolean {
+    if (!fs.existsSync(filePath)) return false;
+    try {
+      const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (Array.isArray(raw.tenants) && raw.tenants.length > 0) this.db.tenants = raw.tenants;
+      if (Array.isArray(raw.articles)) this.db.articles = raw.articles;
+      if (Array.isArray(raw.complianceTasks)) this.db.complianceTasks = raw.complianceTasks;
+      if (Array.isArray(raw.killSwitches)) this.db.killSwitches = raw.killSwitches;
+      if (Array.isArray(raw.usageSnapshots)) this.db.usageSnapshots = raw.usageSnapshots;
+      if (Array.isArray(raw.provisioningJobs)) {
+        this.provisioningJobs.clear();
+        for (const job of raw.provisioningJobs) {
+          this.provisioningJobs.set(job.idempotencyKey, job);
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   verifyTenantDomain(params: {

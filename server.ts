@@ -17,6 +17,7 @@ import { defaultAuthService } from './src/modules/auth/session';
 import { defaultAuditLogger } from './src/modules/audit/logger';
 import { resolveTenantByHostOrSlug } from './src/modules/tenant/types';
 import { PUBLICATION_SETUP_STEPS } from './src/modules/tenant/wizard';
+import { LANGUAGE_CATALOG, PORTAL_BLUEPRINT_PRESETS } from './src/modules/tenant/portal-presets';
 import { buildTenantTrustPages } from './src/modules/tenant/trust-pages';
 import { getEnvReadinessReport } from './src/modules/config/env-status';
 import { defaultNewsletterStore } from './src/modules/widgets/newsletter-store';
@@ -45,6 +46,18 @@ import { defaultAiOrchestrator } from './src/modules/ai/orchestrator';
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
+
+// Local dev JSON snapshot persistence (gitignored; skipped when live DATABASE_URL is configured)
+const LOCAL_SNAPSHOT_PATH = path.resolve(process.cwd(), 'data', 'local-state.json');
+const USE_LOCAL_SNAPSHOT = !getRuntimeConfig().hasDatabaseUrl && process.env.NODE_ENV !== 'test';
+if (USE_LOCAL_SNAPSHOT) {
+  defaultRepository.loadLocalSnapshot(LOCAL_SNAPSHOT_PATH);
+}
+function persistLocalState() {
+  if (USE_LOCAL_SNAPSHOT) {
+    defaultRepository.saveLocalSnapshot(LOCAL_SNAPSHOT_PATH);
+  }
+}
 
 // Baseline security headers (avoid X-Frame-Options so AI Studio iframe preview works cleanly)
 app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -473,6 +486,50 @@ apiV1.get('/audit-events/verify', requireAuth, (req: AuthenticatedRequest, res: 
 // M3 — Network Control Center, 10-Step Setup Wizard, Kill Switches, Compliance
 // ============================================================================
 
+const themeSchema = z.object({
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  surfaceMode: z.enum(['archival-light', 'gallery-stark', 'slate-dark']).optional(),
+  displayFont: z.string().min(2).max(60).optional(),
+  bodyFont: z.string().min(2).max(60).optional(),
+  rtlFont: z.string().min(2).max(60).optional(),
+  homepageLayout: z.enum(['broadsheet-3-tier', 'briefing-index', 'regional-grid']).optional(),
+});
+
+const brandSchema = z.object({
+  wordmark: z.string().min(2).max(80).optional(),
+  tagline: z.string().max(160).optional(),
+  publisherName: z.string().min(2).max(120).optional(),
+  contactEmail: z.string().email().optional(),
+  conflictPolicy: z.string().max(300).optional(),
+});
+
+const settingsSchema = z.object({
+  allowAiAutoPublishLowRisk: z.boolean().optional(),
+  requireTwoStepHighRisk: z.boolean().optional(),
+  requireConflictDisclosure: z.boolean().optional(),
+  marketDataDelayNotice: z.string().max(240).optional(),
+  commentsEnabled: z.boolean().optional(),
+  newsletterEnabled: z.boolean().optional(),
+  fxWidgetEnabled: z.boolean().optional(),
+  weatherWidgetEnabled: z.boolean().optional(),
+});
+
+const categoryItemSchema = z.object({
+  id: z.string().optional(),
+  slug: z.string().min(1).max(60),
+  name: z.string().min(1).max(80),
+  sortOrder: z.number().int().min(0).optional(),
+});
+
+const supportedLanguageSchema = z.object({
+  code: z.string().min(2).max(10),
+  locale: z.string().min(2).max(20),
+  label: z.string().min(1).max(60),
+  script: z.string().min(2).max(10),
+  direction: z.enum(['LTR', 'RTL']),
+});
+
 const createTenantSchema = z.object({
   name: z.string().min(2).max(120),
   slug: z.string().min(2).max(80).regex(/^[a-z0-9-]+$/),
@@ -488,6 +545,18 @@ const createTenantSchema = z.object({
   timezone: z.string().min(2).max(60).default('UTC'),
   currency: z.string().length(3).default('USD'),
   planCode: z.string().min(2).max(40).default('SAAS_GROWTH'),
+  portalPresetId: z.string().max(60).optional(),
+  brand: brandSchema.optional(),
+  theme: themeSchema.optional(),
+  settings: settingsSchema.optional(),
+  categories: z.array(categoryItemSchema).max(20).optional(),
+  supportedLanguages: z.array(supportedLanguageSchema).min(1).max(10).optional(),
+});
+
+const cloneTenantSchema = z.object({
+  name: z.string().min(2).max(120),
+  slug: z.string().min(2).max(80).regex(/^[a-z0-9-]+$/),
+  hostname: z.string().min(4).max(180).regex(/^[a-z0-9.-]+$/i),
 });
 
 const patchTenantSchema = z.object({
@@ -498,6 +567,15 @@ const patchTenantSchema = z.object({
   wordmark: z.string().min(2).max(80).optional(),
   tagline: z.string().max(160).optional(),
   allowAiAutoPublishLowRisk: z.boolean().optional(),
+  portalPresetId: z.string().max(60).optional(),
+  brand: brandSchema.optional(),
+  theme: themeSchema.optional(),
+  settings: settingsSchema.optional(),
+  categories: z.array(categoryItemSchema).max(20).optional(),
+  supportedLanguages: z.array(supportedLanguageSchema).min(1).max(10).optional(),
+  defaultLanguage: z.string().min(2).max(10).optional(),
+  defaultLocale: z.string().min(2).max(20).optional(),
+  defaultDirection: z.enum(['LTR', 'RTL']).optional(),
 });
 
 const verifyDomainSchema = z.object({
@@ -526,6 +604,13 @@ const complianceCompleteSchema = z.object({
   evidenceNote: z.string().min(8).max(400),
 });
 
+apiV1.get('/portal-presets', (_req: Request, res: Response) => {
+  res.json({
+    presets: PORTAL_BLUEPRINT_PRESETS,
+    languages: LANGUAGE_CATALOG,
+  });
+});
+
 apiV1.get('/control-center/overview', (_req: Request, res: Response) => {
   const tenants = defaultRepository.listTenants();
   const usageSnapshots = defaultRepository.listAllUsageSnapshots();
@@ -533,6 +618,8 @@ apiV1.get('/control-center/overview', (_req: Request, res: Response) => {
     network: defaultRepository.getNetwork(),
     plans: defaultRepository.getPlans(),
     wizardSteps: PUBLICATION_SETUP_STEPS,
+    presets: PORTAL_BLUEPRINT_PRESETS,
+    languages: LANGUAGE_CATALOG,
     tenants,
     usageSnapshots,
     killSwitches: defaultRepository.listAllKillSwitches(),
@@ -565,10 +652,37 @@ apiV1.post('/tenants', requireAuth, (req: AuthenticatedRequest, res: Response) =
       actorUserId: auth.userId,
       idempotencyKey,
     });
+    if (!idempotentReplay) persistLocalState();
     res.status(idempotentReplay ? 200 : 201).json({ tenant, idempotentReplay });
   } catch (err) {
     const code = err instanceof Error ? err.message : 'CREATE_FAILED';
     res.status(409).json({ error: { code, message: 'Unable to create publication with duplicate slug or domain.' } });
+  }
+});
+
+apiV1.post('/tenants/:tenantId/clone', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
+  if (!auth.networkRoles.includes('PLATFORM_OWNER') && !auth.networkRoles.includes('NETWORK_OPS_ADMIN')) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Network owner/ops role required to clone tenants.' } });
+    return;
+  }
+  const parsed = cloneTenantSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Valid name, slug, and hostname required to clone.' } });
+    return;
+  }
+  try {
+    const tenant = defaultRepository.cloneTenant(String(req.params.tenantId), {
+      ...parsed.data,
+      actorUserId: auth.userId,
+    });
+    persistLocalState();
+    res.status(201).json({ tenant });
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'CLONE_FAILED';
+    res.status(code === 'TENANT_NOT_FOUND' ? 404 : 409).json({
+      error: { code, message: 'Unable to clone publication.' },
+    });
   }
 });
 
@@ -586,6 +700,7 @@ apiV1.patch(
       ...parsed.data,
       actorUserId: req.auth!.userId,
     });
+    persistLocalState();
     res.json({ tenant });
   },
 );
