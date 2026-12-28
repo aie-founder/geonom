@@ -37,6 +37,7 @@ interface PortalGeneratorViewProps {
   onRefreshBootstrap: () => void;
   onOpenPortal: (slug: string) => void;
   onOpenEditorial: (slug: string) => void;
+  onOpenAiDesk?: (slug: string) => void;
   onGoToSignIn: () => void;
 }
 
@@ -47,6 +48,7 @@ export function PortalGeneratorView({
   onRefreshBootstrap,
   onOpenPortal,
   onOpenEditorial,
+  onOpenAiDesk,
   onGoToSignIn,
 }: PortalGeneratorViewProps) {
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -485,6 +487,16 @@ export function PortalGeneratorView({
                   >
                     Stories
                   </button>
+                  {onOpenAiDesk && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAiDesk(t.slug)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border border-[#1E3A5F]/40 text-[#1E3A5F] hover:bg-[#F0F5FA] cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      AI Desk
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleClone(t)}

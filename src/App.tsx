@@ -243,6 +243,7 @@ export default function App() {
                 onRefreshBootstrap={() => loadBootstrap(tenantSlug, activeCategory, searchQuery)}
                 onOpenPortal={(slug) => handleSelectTenant(slug, 'viewer')}
                 onOpenEditorial={(slug) => handleSelectTenant(slug, 'editorial')}
+                onOpenAiDesk={(slug) => handleSelectTenant(slug, 'ai')}
                 onGoToSignIn={() => setActiveTab('settings')}
               />
             )}

@@ -216,7 +216,12 @@ export class AiOrchestratorService {
     if (!tenant) throw new Error('TENANT_NOT_FOUND');
 
     const policies = this.repo.listAiPoliciesByTenant(tenant.id);
-    const activePolicy = policies[0] ?? null;
+    const activePolicy =
+      (input.riskLevel === 'LOW' && !input.isMarketMoving
+        ? policies.find((p) => p.maxRiskLevel === 'LOW')
+        : policies.find((p) => p.maxRiskLevel !== 'LOW')) ??
+      policies[0] ??
+      null;
     const switches = this.repo.listKillSwitchesForTenant(tenant.id);
 
     const policyResult = evaluateAiPublishPolicy({

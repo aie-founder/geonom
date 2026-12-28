@@ -562,7 +562,7 @@ export class TenantScopedRepository {
     return tenant;
   }
 
-  saveLocalSnapshot(filePath: string): void {
+  saveLocalSnapshot(filePath: string, extra?: Record<string, unknown>): void {
     const dir = path.dirname(filePath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const payload = {
@@ -573,6 +573,7 @@ export class TenantScopedRepository {
       killSwitches: this.db.killSwitches,
       usageSnapshots: this.db.usageSnapshots,
       provisioningJobs: Array.from(this.provisioningJobs.values()),
+      ...(extra ?? {}),
     };
     const tmp = `${filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
@@ -580,23 +581,27 @@ export class TenantScopedRepository {
   }
 
   loadLocalSnapshot(filePath: string): boolean {
-    if (!fs.existsSync(filePath)) return false;
+    return this.loadLocalSnapshotRaw(filePath).loaded;
+  }
+
+  loadLocalSnapshotRaw(filePath: string): { loaded: boolean; raw: Record<string, unknown> | null } {
+    if (!fs.existsSync(filePath)) return { loaded: false, raw: null };
     try {
-      const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (Array.isArray(raw.tenants) && raw.tenants.length > 0) this.db.tenants = raw.tenants;
-      if (Array.isArray(raw.articles)) this.db.articles = raw.articles;
-      if (Array.isArray(raw.complianceTasks)) this.db.complianceTasks = raw.complianceTasks;
-      if (Array.isArray(raw.killSwitches)) this.db.killSwitches = raw.killSwitches;
-      if (Array.isArray(raw.usageSnapshots)) this.db.usageSnapshots = raw.usageSnapshots;
+      const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+      if (Array.isArray(raw.tenants) && raw.tenants.length > 0) this.db.tenants = raw.tenants as SeedDatabase['tenants'];
+      if (Array.isArray(raw.articles)) this.db.articles = raw.articles as SeedDatabase['articles'];
+      if (Array.isArray(raw.complianceTasks)) this.db.complianceTasks = raw.complianceTasks as SeedDatabase['complianceTasks'];
+      if (Array.isArray(raw.killSwitches)) this.db.killSwitches = raw.killSwitches as SeedDatabase['killSwitches'];
+      if (Array.isArray(raw.usageSnapshots)) this.db.usageSnapshots = raw.usageSnapshots as SeedDatabase['usageSnapshots'];
       if (Array.isArray(raw.provisioningJobs)) {
         this.provisioningJobs.clear();
-        for (const job of raw.provisioningJobs) {
+        for (const job of raw.provisioningJobs as ProvisioningJobRecord[]) {
           this.provisioningJobs.set(job.idempotencyKey, job);
         }
       }
-      return true;
+      return { loaded: true, raw };
     } catch {
-      return false;
+      return { loaded: false, raw: null };
     }
   }
 
@@ -800,6 +805,33 @@ export class TenantScopedRepository {
     });
 
     return { ...record };
+  }
+
+  /**
+   * Synchronizes ONLY the tenant's LOW-risk AI policy rule when an operator explicitly
+   * enables/disables autonomous low-risk publishing. Never relaxes MEDIUM/HIGH/MARKET_MOVING rules.
+   */
+  syncLowRiskAutoPublishPolicy(tenantId: string, allowAutoPublish: boolean): AiPolicyRule | null {
+    let lowPolicy = this.db.aiPolicies.find(
+      (p) => p.tenantId === tenantId && p.maxRiskLevel === 'LOW',
+    );
+    if (!lowPolicy) {
+      lowPolicy = {
+        id: `pol_low_${crypto.randomBytes(3).toString('hex')}`,
+        tenantId,
+        contentClass: 'LOW_RISK_BRIEFING',
+        maxRiskLevel: 'LOW',
+        allowAutoPublish,
+        requireHumanReview: !allowAutoPublish,
+        minEvidenceSources: 1,
+        rateLimitPerHour: 10,
+      };
+      this.db.aiPolicies.push(lowPolicy);
+    } else {
+      lowPolicy.allowAutoPublish = allowAutoPublish;
+      lowPolicy.requireHumanReview = !allowAutoPublish;
+    }
+    return { ...lowPolicy };
   }
 
   markComplianceTaskComplete(params: {

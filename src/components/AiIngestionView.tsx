@@ -6,6 +6,7 @@ import type { IngestedSourceItem, StoryClusterRecord } from '../modules/ingestio
 import type { AiAgentRecord, AiPolicyRule, KillSwitchRecord } from '../modules/ai/policy-engine';
 import type { AiEscalationRecord, AiRunRecord, AiTaskType } from '../modules/ai/orchestrator';
 import type { RiskClassification } from '../modules/editorial/state-machine';
+import { AutonomousDeskPanel } from './AutonomousDeskPanel';
 
 interface IngestionOverviewPayload {
   tenantId: string;
@@ -247,6 +248,16 @@ export function AiIngestionView({
 
   return (
     <div className="space-y-8">
+      {/* Autonomous Per-Outlet AI News Desk (M9) */}
+      <AutonomousDeskPanel
+        activeTenant={activeTenant}
+        sessionToken={sessionToken}
+        onAfterRun={() => {
+          loadAll();
+          onRefreshBootstrap();
+        }}
+      />
+
       {/* Status Banner */}
       <div className="border border-[#D6CEBE] bg-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">

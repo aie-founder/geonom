@@ -42,6 +42,10 @@ import type { EditorialStatus } from './src/modules/editorial/state-machine';
 import { defaultIngestionStore, scanForPromptInjection } from './src/modules/ingestion/ingestion-store';
 import { evaluateAiPublishPolicy } from './src/modules/ai/policy-engine';
 import { defaultAiOrchestrator } from './src/modules/ai/orchestrator';
+import {
+  defaultAutonomousPipeline,
+  type AutonomousSnapshotState,
+} from './src/modules/ai/autonomous-pipeline';
 
 const app = express();
 app.disable('x-powered-by');
@@ -51,11 +55,16 @@ app.use(express.json({ limit: '1mb' }));
 const LOCAL_SNAPSHOT_PATH = path.resolve(process.cwd(), 'data', 'local-state.json');
 const USE_LOCAL_SNAPSHOT = !getRuntimeConfig().hasDatabaseUrl && process.env.NODE_ENV !== 'test';
 if (USE_LOCAL_SNAPSHOT) {
-  defaultRepository.loadLocalSnapshot(LOCAL_SNAPSHOT_PATH);
+  const loaded = defaultRepository.loadLocalSnapshotRaw(LOCAL_SNAPSHOT_PATH);
+  if (loaded.raw?.autonomous) {
+    defaultAutonomousPipeline.loadSnapshot(loaded.raw.autonomous as Partial<AutonomousSnapshotState>);
+  }
 }
 function persistLocalState() {
   if (USE_LOCAL_SNAPSHOT) {
-    defaultRepository.saveLocalSnapshot(LOCAL_SNAPSHOT_PATH);
+    defaultRepository.saveLocalSnapshot(LOCAL_SNAPSHOT_PATH, {
+      autonomous: defaultAutonomousPipeline.getSnapshot(),
+    });
   }
 }
 
@@ -1870,6 +1879,177 @@ apiV1.post('/ai/evaluate-policy', requireAuth, (req: AuthenticatedRequest, res: 
     injectionFlags,
     llmCalled: false,
   });
+});
+
+// ============================================================================
+// M9 AUTONOMOUS PER-OUTLET AI NEWS PIPELINE (BRD v2.0 D2.0-3, D2.0-5)
+// ============================================================================
+
+const approvedFeedSchema = z.object({
+  id: z.string().max(80).optional(),
+  name: z.string().min(2).max(120),
+  type: z.enum(['RSS', 'ATOM', 'JSON_FEED', 'OFFICIAL_API']).default('RSS'),
+  url: z.string().url().max(400),
+  licenseSummary: z.string().max(300).default('Official public feed metadata; attribution required.'),
+  attributionReq: z.string().max(200).default('Cite issuing publisher and canonical URL.'),
+  active: z.boolean().default(true),
+});
+
+const autonomousProfileSchema = z.object({
+  enabled: z.boolean().optional(),
+  mission: z.string().min(5).max(800).optional(),
+  topics: z.array(z.string().min(1).max(60)).max(20).optional(),
+  keywords: z.array(z.string().min(1).max(60)).max(30).optional(),
+  desks: z.array(z.string().min(1).max(60)).max(12).optional(),
+  region: z.string().min(2).max(60).optional(),
+  languages: z.array(z.string().min(2).max(12)).max(8).optional(),
+  cadence: z.enum(['MANUAL', 'HOURLY', 'EVERY_6H', 'DAILY']).optional(),
+  maxStoriesPerRun: z.number().int().min(1).max(10).optional(),
+  autoPublishLowRisk: z.boolean().optional(),
+  approvedFeeds: z.array(approvedFeedSchema).max(15).optional(),
+});
+
+const autonomousRunSchema = z.object({
+  minRelevanceScore: z.number().min(0).max(1).optional(),
+  candidatesOverride: z
+    .array(
+      z.object({
+        feedId: z.string().min(1).max(80),
+        feedName: z.string().min(1).max(120),
+        externalUrl: z.string().url().max(500),
+        headline: z.string().min(5).max(240),
+        excerpt: z.string().min(5).max(240),
+        publishedAt: z.string().optional(),
+        attribution: z.string().min(1).max(200),
+      }),
+    )
+    .max(20)
+    .optional(),
+});
+
+const autonomousPauseSchema = z.object({
+  paused: z.boolean(),
+  reason: z.string().max(240).optional(),
+});
+
+apiV1.get('/tenants/:tenantId/autonomous/overview', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
+  const tenantId = String(req.params.tenantId);
+  if (
+    !hasEditorialAccess(auth, tenantId) &&
+    !hasTenantPermission(auth, tenantId, 'source:manage') &&
+    !hasTenantPermission(auth, tenantId, 'killswitch:tenant')
+  ) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Editorial or governance role required.' } });
+    return;
+  }
+  const tenant = defaultRepository.getTenantById(tenantId);
+  if (!tenant) {
+    res.status(404).json({ error: { code: 'TENANT_NOT_FOUND', message: 'Publication not found.' } });
+    return;
+  }
+  res.json({
+    tenantId,
+    liveGeminiConfigured: getRuntimeConfig().hasGeminiApiKey,
+    profile: defaultAutonomousPipeline.getProfile(tenantId),
+    runs: defaultAutonomousPipeline.listRuns(tenantId),
+    killSwitches: defaultRepository.listKillSwitchesForTenant(tenantId),
+  });
+});
+
+apiV1.put('/tenants/:tenantId/autonomous/profile', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
+  const tenantId = String(req.params.tenantId);
+  if (
+    !hasTenantPermission(auth, tenantId, 'tenant:update') &&
+    !hasTenantPermission(auth, tenantId, 'source:manage') &&
+    !hasTenantPermission(auth, tenantId, 'article:approve')
+  ) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Editor or tenant admin permission required.' } });
+    return;
+  }
+  const parsed = autonomousProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid autonomous AI profile payload.' } });
+    return;
+  }
+  try {
+    const profile = defaultAutonomousPipeline.upsertProfile(tenantId, auth.userId, {
+      ...parsed.data,
+      approvedFeeds: parsed.data.approvedFeeds?.map((f) => ({
+        ...f,
+        id: f.id ?? '',
+      })),
+    });
+    persistLocalState();
+    res.json({ profile });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'PROFILE_UPDATE_FAILED';
+    res.status(msg.startsWith('SSRF_BLOCKED:') ? 422 : 404).json({
+      error: { code: msg.startsWith('SSRF_BLOCKED:') ? 'SSRF_BLOCKED' : msg, message: msg },
+    });
+  }
+});
+
+apiV1.post('/tenants/:tenantId/autonomous/run', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
+  const tenantId = String(req.params.tenantId);
+  if (!hasEditorialAccess(auth, tenantId) && !hasTenantPermission(auth, tenantId, 'source:manage')) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Editorial or source:manage role required.' } });
+    return;
+  }
+  const parsed = autonomousRunSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid autonomous run parameters.' } });
+    return;
+  }
+  try {
+    const run = await defaultAutonomousPipeline.runPipeline({
+      tenantId,
+      actorUserId: auth.userId,
+      minRelevanceScore: parsed.data.minRelevanceScore,
+      candidatesOverride: parsed.data.candidatesOverride?.map((c) => ({
+        ...c,
+        publishedAt: c.publishedAt ?? new Date().toISOString(),
+      })),
+    });
+    persistLocalState();
+    const statusCode = run.status === 'HALTED_KILL_SWITCH' || run.status === 'HALTED_PAUSED' ? 409 : 201;
+    res.status(statusCode).json({ run });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'PIPELINE_RUN_FAILED';
+    res.status(502).json({ error: { code: 'PIPELINE_RUN_FAILED', message: msg } });
+  }
+});
+
+apiV1.post('/tenants/:tenantId/autonomous/pause', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
+  const tenantId = String(req.params.tenantId);
+  if (
+    !hasTenantPermission(auth, tenantId, 'killswitch:tenant') &&
+    !hasTenantPermission(auth, tenantId, 'tenant:update') &&
+    !hasTenantPermission(auth, tenantId, 'article:approve')
+  ) {
+    res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Governance or editor permission required to pause.' } });
+    return;
+  }
+  const parsed = autonomousPauseSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Provide paused boolean.' } });
+    return;
+  }
+  try {
+    const profile = defaultAutonomousPipeline.setPaused(
+      tenantId,
+      parsed.data.paused,
+      parsed.data.reason ?? '',
+      auth.userId,
+    );
+    persistLocalState();
+    res.json({ profile });
+  } catch (err) {
+    res.status(404).json({ error: { code: 'TENANT_NOT_FOUND', message: err instanceof Error ? err.message : 'Not found.' } });
+  }
 });
 
 app.use('/api/v1', apiV1);

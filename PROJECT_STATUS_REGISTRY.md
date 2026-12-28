@@ -462,3 +462,33 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
   - Created: `docs/HANDOVER_AUTONOMOUS_PIPELINE.md`
   - Modified: `PROJECT_STATUS_REGISTRY.md`
 * **Next Action Play:** Compact conversation, paste the short handover prompt, and execute the Autonomous Per-Outlet AI News Pipeline (`src/modules/ai/`, `src/modules/ingestion/`, `src/components/AiIngestionView.tsx`, `server.ts`, tests).
+
+### Sync Entry #017 — 2026-12-28 (Antigravity CTO / Lead Engineer) — `DONE`
+* **Milestone:** `M9 — Autonomous Per-Outlet AI News Pipeline (D2.0-3, D2.0-5)` (`DONE`)
+* **What Was Done:**
+  1. Built SSRF-safe live feed discovery & parsing worker (`src/modules/ai/feed-discovery.ts`) supporting RSS 2.0, Atom, and JSON Feed / Official API payloads with strict `isSafeExternalSourceUrl` checks on both feed URLs and item URLs, `redirect: 'error'`, timeout/byte limits, canonical URL + timestamp provenance, and strict `240`-char excerpt cap (zero unlicensed full-text scraping, zero fabricated articles).
+  2. Built `AutonomousPipelineService` (`src/modules/ai/autonomous-pipeline.ts`) extending existing modules without duplicating them:
+     - Per-outlet **AI Instruction Profile** (`enabled`, `mission`, `topics`, `keywords`, `desks`, `region`, `languages`, `cadence`, `maxStoriesPerRun`, `autoPublishLowRisk`, `requireMarketMovingReview: true`, `approvedFeeds`).
+     - Reuses `SourceIngestionStore` for deduplication, prompt-injection quarantine, and Jaccard clustering, plus mission-relevance scoring (`scoreMissionRelevance`) and risk classification (`classifyStoryRisk` flagging `MARKET_MOVING` & `HIGH`).
+     - Reuses `AiOrchestratorService` (`@google/genai` `gemini-helium`, `store: false`, `<untrusted_source_data>` wrapper, explicit `fallback-no-key` mode when `GEMINI_API_KEY` is unset).
+     - Enforces `GLOBAL > TENANT > AGENT` kill switches before any discovery or model call.
+     - Auto-publishes **only** explicitly enabled `LOW`-risk, well-evidenced, zero-injection stories directly into that outlet's `Portal Viewer` (`DATA_BULLETIN`, explicit AI disclosure + source attribution URL) and audit-logs every run/decision. High-risk, `MARKET_MOVING`, injection-flagged, or auto-publish-disabled items escalate to the Human Escalation Queue.
+  3. Updated `AiOrchestratorService` (`src/modules/ai/orchestrator.ts`) and `TenantScopedRepository` (`src/modules/db/repository.ts`):
+     - Added `syncLowRiskAutoPublishPolicy(tenantId, allowAutoPublish)` so toggling autonomous low-risk publishing updates **only** the `LOW`-risk policy rule and never relaxes `MEDIUM`/`HIGH`/`MARKET_MOVING` rules.
+     - Added `loadLocalSnapshotRaw` (preserving `loadLocalSnapshot(): boolean` compatibility) so autonomous profiles, run logs, and auto-published articles persist atomically in gitignored `data/local-state.json`.
+  4. Added authenticated, RBAC-guarded `/api/v1` endpoints in `server.ts`: `GET /tenants/:tenantId/autonomous/overview`, `PUT /tenants/:tenantId/autonomous/profile`, `POST /tenants/:tenantId/autonomous/run`, and `POST /tenants/:tenantId/autonomous/pause`.
+  5. Built **`src/components/AutonomousDeskPanel.tsx`** embedded in **`AiIngestionView.tsx`** (per-channel instruction editor, approved feeds add/remove, one-click **"Run Autonomous Desk Now"**, instant **Pause / Resume Desk**, live **Pipeline Stage Log**, per-story outcomes & source links), and added **`AI Desk`** quick-jump buttons to outlet cards in **`PortalGeneratorView.tsx`** (`App.tsx`).
+  6. Added comprehensive test suite **`tests/m9-autonomous-pipeline.test.ts`** (5 tests) wired into `package.json`.
+* **Files Created / Modified:**
+  - Created: `src/modules/ai/feed-discovery.ts`, `src/modules/ai/autonomous-pipeline.ts`, `src/components/AutonomousDeskPanel.tsx`, `tests/m9-autonomous-pipeline.test.ts`
+  - Modified: `src/modules/ai/orchestrator.ts`, `src/modules/db/repository.ts`, `server.ts`, `src/components/AiIngestionView.tsx`, `src/components/PortalGeneratorView.tsx`, `src/App.tsx`, `package.json`, `PROJECT_STATUS_REGISTRY.md`
+* **Tests & Verification Executed:**
+  - `npm run lint` (`tsc --noEmit`) -> **PASS (`0` errors)**
+  - `npm run build` (`vite build`) -> **PASS (`1.36s`, `0` warnings)**
+  - `npm test` -> **PASS (`45/45` tests, `0` failures, `9.48s` — includes 5 new M9 tests: SSRF block, RSS/JSON parse + 240-char cap, low-risk auto-publish + MARKET_MOVING escalation + injection quarantine + relevance filter, pause/GLOBAL kill-switch halt, and cross-tenant isolation)**
+* **Bottlenecks / Open Notes:**
+  - `GEMINI_API_KEY` is currently unset locally, so live drafting runs in explicitly labeled `fallback-no-key` mode until a key is attached in `.env` or Stage 2 Secret Manager.
+  - Automated cron/cadence execution (beyond on-demand **"Run Autonomous Desk Now"**) runs via Cloud Scheduler / Pub/Sub in Stage 2 (`M8.6`); zero paid cloud resources created under `D14 = $1/mo`.
+* **Next Action Play & Immediate Next Step:**
+  1. **Play:** Test the **Autonomous AI News Desk** on **`http://localhost:4010`** (`AI & Sources` tab or `AI Desk` button on any portal card).
+  2. **Immediate Next Step:** Optionally attach `GEMINI_API_KEY` locally for live Gemini drafting, OR proceed to Stage-2 cloud hardening (`M8.5` Identity Platform MFA, `M8.6` GCS V4 signed URLs / Secret Manager / Cloud Scheduler, `M8.7` Cloudflare WAF/DNS/Turnstile).
