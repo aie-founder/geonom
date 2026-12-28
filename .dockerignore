@@ -1,0 +1,16 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+dist
+data/local-state.json
+Global-News
+worldnew_story
+*.zip
+*.log
+infra/terraform/.terraform
+infra/terraform/*.tfstate*
+infra/terraform/terraform.tfvars
+env_variables.txt
+handsoff_prompt_agi_s2.txt

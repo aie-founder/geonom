@@ -38,7 +38,7 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 | **M5** | **Editorial CMS, Reporter/Editor Workspaces, Media Rights & Verification/Corrections** (`D2.0-2`, Sec 4.4, 4.5, 4.6, 4.9, 8.3) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:24Z) | `DONE` | Full `IDEA -> ... -> PUBLISHED -> CORRECTED/RETRACTED` flow; immutable block revisions & non-destructive restore; `MediaRights` publish gate & upload session API; claim/evidence verification checklist (high-risk/market-moving gate); public correction/retraction notices & ledger (`24/24` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M6** | **Governed Source Ingestion & Policy-Bounded Autonomous Gemini AI + Kill Switches** (`D2.0-3`, Sec 4.7, 4.8) | Stage 1 (Google AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:36Z) | `DONE` | Approved RSS/API allowlist + SSRF guard + full-text storage cap + deduplication/quarantine/Jaccard clustering; policy-bounded `@google/genai` (`gemini-helium` Interactions API) orchestrator with explicit `GEMINI_API_KEY` absent fallback; prompt-injection defense; high-risk & market-moving human escalation queue; `GLOBAL > TENANT > AGENT` kill switches enforced (`28/28` tests, `tsc --noEmit`, `vite build` PASS). |
 | **M7** | **Must-Pass Security/Isolation Test Suite, OpenAPI `/api/v1` Spec & Antigravity Stage-2 Handoff** (Sec 6.6, 14, 17.4) | Stage 1 -> 2 Gate (AI Studio) | AI Studio Coding Agent (completed 2026-12-27T06:39Z) | `DONE` | All Sec 14.2 security & cross-tenant isolation tests pass (`33/33` total tests, `tsc --noEmit`, `vite build` PASS); `docs/openapi-v1.yaml` (OpenAPI 3.1) & `docs/ARCHITECTURE_HANDOFF.md` (4 Mermaid diagrams + Stage-2 cutover map) created; secret scan `ZERO_SECRET_MATCHES`; zero `dangerouslySetInnerHTML`/`innerHTML`/`localStorage` tokens. Ready for `M8`. |
-| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1 DONE** (`#010`), **M8.2 Safe Staging** (`#011`), **Portal Generator & Clean UI Redesign DONE** (`#012` — `38/38` tests, `tsc --noEmit`, `vite build` PASS). Live preview on `http://localhost:4010`. |
+| **M8** | **Live GCP + Cloudflare Infrastructure, Terraform, CI/CD & Production Pilot Cutover** (Sec 6, 7, 13, 15, 20A.4) | Stage 2 (Google Antigravity) | Antigravity CTO Agent | `IN_PROGRESS` | **M8.1 DONE** (`#010`), **M8.2 Safe Staging** (`#011`), **Portal Generator Redesign PUSHED** (`de407d5`, `#012`), **M8.3 Terraform Blueprints & Dockerfile READY** (`#013`, zero paid resources created yet). |
 
 ---
 
@@ -382,3 +382,24 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 * **Next Action Play & Immediate Next Step:**
   1. **Play:** Founder explores the redesigned **`Portal Viewer`**, **`Portal Generator`**, and **`Editorial Studio`** at **`http://localhost:4010`**.
   2. **Immediate Next Step:** Commit & push the verified redesign to `https://github.com/aie-founder/geonom`, then proceed to `M8.3` (`infra/terraform/` HCL blueprints for `worldnews-source`) when Founder approves.
+
+### Sync Entry #013 — 2026-12-28 (Antigravity CTO / Principal Cloud Architect)
+* **Milestone:** `M8.3 — Terraform IaC Blueprints & Cloud Run Dockerfile (worldnews-source)` (`DONE — Blueprints Authored, Apply Gated`)
+* **What Was Done:**
+  1. Committed & pushed the verified HeptaGen-grade Portal Generator & clean 5-mode UI redesign (`de407d5`) to `https://github.com/aie-founder/geonom` (`main`).
+  2. Authored modular, least-privilege **Terraform IaC blueprints** under `infra/terraform/` targeting existing GCP/Firebase project **`worldnews-source`** (`sabbahus0@gmail.com`):
+     - `providers.tf`, `variables.tf` (keeping `D1`, `D8`, `D11`, `D14`, `D18` configurable with safe staging defaults), `main.tf` (Cloud Run v2 scale-to-zero, Cloud SQL PostgreSQL 16 SSL-only + backups, private GCS media bucket with enforced public access prevention, Artifact Registry, Pub/Sub + DLQ, paused Cloud Scheduler, Monitoring `/api/v1/health` uptime check), `iam.tf` (least-privilege service accounts), `secrets.tf` (empty Secret Manager slots only — zero secrets in Git), `outputs.tf`, `terraform.tfvars.example`, and `README.md`.
+  3. Added production multi-stage **`Dockerfile`** (Node 22 slim, non-root `node` user, offline-safe `./node_modules/.bin/tsx server.ts` on port `3000`) and **`.dockerignore`**.
+  4. **Zero paid cloud resources created** and no `terraform apply` executed.
+* **Files Created / Modified:**
+  - Created: `infra/terraform/providers.tf`, `infra/terraform/variables.tf`, `infra/terraform/main.tf`, `infra/terraform/iam.tf`, `infra/terraform/secrets.tf`, `infra/terraform/outputs.tf`, `infra/terraform/terraform.tfvars.example`, `infra/terraform/README.md`, `Dockerfile`, `.dockerignore`
+  - Modified: `PROJECT_STATUS_REGISTRY.md`
+* **Tests & Verification Executed:**
+  - `git push origin main` (`de407d5`) -> **PASS**
+  - Static Terraform secret-leak check (`AIza`, `password=`, `secret=`, private keys inside `infra/terraform/`) -> **PASS (0 hardcoded secrets)**
+  - Note: `terraform validate` not run yet because `terraform` CLI is not installed on this Windows host.
+* **Remaining Work:**
+  - `M8.3 Apply Gate` (install Terraform or deploy via `gcloud` after Founder approves `D14` budget ceiling & enables required APIs on `worldnews-source`) -> `M8.4` (Live Cloud SQL PG16 + Prisma + `ENABLE + FORCE RLS`) -> `M8.5` (Identity Platform MFA) -> `M8.6` (GCS V4 signed URLs, Secret Manager keys, Pub/Sub workers, SMTP) -> `M8.7` (Cloudflare WAF/DNS/Turnstile) -> `M8.8` (Final smoke/security/kill-switch drill).
+* **Next Action Play & Immediate Next Step:**
+  1. **Play:** Push `M8.3` blueprints to GitHub (done below).
+  2. **Immediate Next Step:** Confirm **M8.4** (either spin up local Docker PostgreSQL 16 to test `prisma/migrations/0001_init/migration.sql` `ENABLE + FORCE RLS` for \$0, OR approve `D14` budget ceiling to provision `worldnews-source`).
