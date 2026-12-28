@@ -453,3 +453,12 @@ Every AI agent (in **Google AI Studio** and **Google Antigravity**) and human en
 * **Next Action Play & Immediate Next Step:**
   1. **Play:** Push `scripts/verify-rls.sql` and Sync Entry `#015` to `https://github.com/aie-founder/geonom`.
   2. **Immediate Next Step:** Proceed to **`M8.5`** (wire Firebase/Identity Platform JWT verification + MFA policy guard in `src/modules/auth/`) OR wire the Prisma `78`-model client against local `worldnews-pg16-local` (`localhost:5433`).
+
+### Sync Entry #016 — 2026-12-28 (Antigravity CTO — Handover Snapshot Before Context Compact)
+* **Milestone:** `HANDOVER-AUTONOMOUS-PIPELINE` (`DONE`)
+* **What Was Done:**
+  - Created compact handover document `docs/HANDOVER_AUTONOMOUS_PIPELINE.md` capturing verified state (`main` @ `562ef22`, `40/40` tests PASS, live Docker PG16 `RLS_SMOKE_PASS`, `http://localhost:4010`, `$1/mo` `D14` cap, `worldnews-source`), existing AI/ingestion modules (so next agent extends without duplicating), and the exact architecture for the **Next Phase: Autonomous Per-Outlet AI News Pipeline** (instruct channel -> discover/search approved sources -> curate/cluster -> edit/write with provenance -> policy-bounded auto-publish or escalate high-risk/market-moving stories).
+* **Files Created / Modified:**
+  - Created: `docs/HANDOVER_AUTONOMOUS_PIPELINE.md`
+  - Modified: `PROJECT_STATUS_REGISTRY.md`
+* **Next Action Play:** Compact conversation, paste the short handover prompt, and execute the Autonomous Per-Outlet AI News Pipeline (`src/modules/ai/`, `src/modules/ingestion/`, `src/components/AiIngestionView.tsx`, `server.ts`, tests).
